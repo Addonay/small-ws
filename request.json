@@ -1,0 +1,14 @@
+{
+  "run": 4,
+  "note": "main crawl, after fixing a body-drain panic and UTF-8 truncation",
+  "sites": 9000,
+  "per_host": 20,
+  "max_pages": 120000,
+  "max_hosts": 14000,
+  "depth": 1,
+  "workers": 128,
+  "delay_ms": 2000,
+  "budget_s": 9000,
+  "embed": true,
+  "export_model": false
+}

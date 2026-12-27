@@ -1,0 +1,57 @@
+loaded 18000 seed URLs; 128 workers, budget 9000s, max 120000 pages
+[   10s] requests=3053 pages=0 feeds=0 hosts=9001 dead=55 http_err=0 net_err=42 robots_blocked=0 skipped_type=0 MB=2
+[   20s] requests=4224 pages=0 feeds=56 hosts=9003 dead=71 http_err=3 net_err=56 robots_blocked=1 skipped_type=0 MB=12
+[   30s] requests=4658 pages=16 feeds=347 hosts=9007 dead=74 http_err=12 net_err=58 robots_blocked=2 skipped_type=1 MB=62
+[   40s] requests=5019 pages=94 feeds=566 hosts=9042 dead=77 http_err=22 net_err=61 robots_blocked=3 skipped_type=4 MB=108
+[   50s] requests=5357 pages=270 feeds=679 hosts=9089 dead=78 http_err=36 net_err=61 robots_blocked=6 skipped_type=7 MB=138
+[   60s] requests=5685 pages=501 feeds=717 hosts=9158 dead=80 http_err=54 net_err=62 robots_blocked=8 skipped_type=8 MB=162
+[   70s] requests=6004 pages=720 feeds=746 hosts=9231 dead=82 http_err=72 net_err=64 robots_blocked=8 skipped_type=12 MB=184
+[   80s] requests=6314 pages=943 feeds=746 hosts=9320 dead=86 http_err=80 net_err=68 robots_blocked=8 skipped_type=20 MB=199
+[   90s] requests=6610 pages=1131 feeds=746 hosts=9376 dead=92 http_err=88 net_err=69 robots_blocked=12 skipped_type=28 MB=214
+[  100s] requests=6883 pages=1327 feeds=746 hosts=9403 dead=94 http_err=91 net_err=69 robots_blocked=12 skipped_type=36 MB=228
+[  110s] requests=7164 pages=1523 feeds=752 hosts=9430 dead=97 http_err=102 net_err=72 robots_blocked=13 skipped_type=44 MB=241
+[  120s] requests=7407 pages=1719 feeds=773 hosts=9448 dead=101 http_err=113 net_err=73 robots_blocked=15 skipped_type=52 MB=262
+[  130s] requests=7622 pages=1885 feeds=798 hosts=9459 dead=104 http_err=122 net_err=74 robots_blocked=15 skipped_type=57 MB=277
+[  140s] requests=8069 pages=2062 feeds=815 hosts=10193 dead=135 http_err=126 net_err=103 robots_blocked=15 skipped_type=61 MB=295
+[  150s] requests=9734 pages=2280 feeds=815 hosts=12647 dead=224 http_err=144 net_err=187 robots_blocked=17 skipped_type=67 MB=316
+[  160s] requests=10992 pages=2473 feeds=818 hosts=13281 dead=278 http_err=156 net_err=232 robots_blocked=18 skipped_type=69 MB=335
+[  170s] requests=11908 pages=2636 feeds=947 hosts=13488 dead=306 http_err=164 net_err=259 robots_blocked=22 skipped_type=72 MB=371
+[  180s] requests=12854 pages=2807 feeds=1371 hosts=13568 dead=330 http_err=184 net_err=276 robots_blocked=28 skipped_type=80 MB=453
+[  190s] requests=13682 pages=2977 feeds=1895 hosts=13655 dead=337 http_err=204 net_err=284 robots_blocked=36 skipped_type=91 MB=562
+[  200s] requests=14433 pages=3318 feeds=2143 hosts=13739 dead=356 http_err=247 net_err=288 robots_blocked=44 skipped_type=98 MB=641
+[  210s] requests=15179 pages=3751 feeds=2280 hosts=13931 dead=391 http_err=295 net_err=311 robots_blocked=53 skipped_type=101 MB=731
+[  220s] requests=15834 pages=4231 feeds=2327 hosts=14000 dead=410 http_err=330 net_err=320 robots_blocked=53 skipped_type=104 MB=792
+[  230s] requests=16463 pages=4697 feeds=2353 hosts=14000 dead=427 http_err=369 net_err=329 robots_blocked=58 skipped_type=111 MB=839
+[  240s] requests=17010 pages=5161 feeds=2353 hosts=14000 dead=430 http_err=395 net_err=332 robots_blocked=61 skipped_type=118 MB=884
+[  250s] requests=17628 pages=5698 feeds=2353 hosts=14000 dead=436 http_err=421 net_err=332 robots_blocked=64 skipped_type=133 MB=937
+[  260s] requests=18192 pages=6212 feeds=2353 hosts=14000 dead=444 http_err=435 net_err=333 robots_blocked=71 skipped_type=147 MB=986
+[  270s] requests=18761 pages=6729 feeds=2353 hosts=14000 dead=449 http_err=465 net_err=337 robots_blocked=73 skipped_type=166 MB=1038
+[  280s] requests=19526 pages=7270 feeds=2353 hosts=14000 dead=472 http_err=499 net_err=360 robots_blocked=77 skipped_type=184 MB=1086
+[  290s] requests=20947 pages=7777 feeds=2353 hosts=14000 dead=552 http_err=523 net_err=434 robots_blocked=82 skipped_type=197 MB=1136
+[  300s] requests=22348 pages=8294 feeds=2449 hosts=14000 dead=598 http_err=558 net_err=481 robots_blocked=87 skipped_type=206 MB=1196
+[  310s] requests=23724 pages=8898 feeds=2857 hosts=14000 dead=617 http_err=607 net_err=499 robots_blocked=98 skipped_type=226 MB=1316
+[  320s] requests=25079 pages=9565 feeds=3305 hosts=14000 dead=635 http_err=681 net_err=513 robots_blocked=107 skipped_type=244 MB=1448
+[  330s] requests=26371 pages=10308 feeds=3763 hosts=14000 dead=643 http_err=738 net_err=518 robots_blocked=124 skipped_type=265 MB=1592
+thread 2306 panic: reached unreachable code
+/home/runner/.local/lib/python3.14/site-packages/ziglang/lib/std/debug.zig:559:14: 0x1062b11 in defaultDiscard (sws)
+    if (!ok) unreachable; // assertion failure
+             ^
+/home/runner/.local/lib/python3.14/site-packages/ziglang/lib/std/Io/Reader.zig:270:35: 0x10a7a25 in deinit (sws)
+        offset += r.vtable.discard(r, .unlimited) catch |err| switch (err) {
+                                  ^
+/home/runner/work/small-ws/small-ws/src/crawler.zig:456:21: 0x10a590b in fetch (sws)
+    defer req.deinit();
+                    ^
+/home/runner/work/small-ws/small-ws/src/crawler.zig:669:26: 0x10abbf7 in processUrl (sws)
+    const res = try fetch(w, arena, item.url, item.is_feed);
+                         ^
+/home/runner/work/small-ws/small-ws/src/crawler.zig:655:19: 0x109de01 in workerMain (sws)
+        processUrl(w, h, item, arena) catch |e| {
+                  ^
+/home/runner/.local/lib/python3.14/site-packages/ziglang/lib/std/Thread.zig:509:13: 0x1063bae in entryFn (sws)
+            @call(.auto, f, args);
+            ^
+???:?:?: 0x7f50af4abf2a in ??? (libc.so.6)
+Unwind information for `libc.so.6:0x7f50af4abf2a` was not available, trace may be incomplete
+
+???:?:?: 0x7f50af53f65b in ??? (libc.so.6)
