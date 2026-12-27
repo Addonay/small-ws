@@ -1,0 +1,32 @@
+:root {
+  --bg: #fbfaf7; --fg: #1d1c1a; --muted: #6b6760; --link: #1a4fb4; --visited: #6a3fa0;
+  --mark: #fff1a8; --line: #e6e2da; --accent: #c2410c;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #161513; --fg: #ebe8e2; --muted: #9a958c; --link: #8ab4ff; --visited: #c3a6f0; --mark: #5a4b0d; --line: #2c2a26; --accent: #fb923c; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); line-height: 1.5; min-height: 100vh; display: flex; flex-direction: column; }
+header { display: flex; align-items: center; gap: 1.25rem; padding: 1rem 1.5rem; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.brand { font: 600 1.35rem/1 ui-serif, Georgia, serif; color: var(--fg); text-decoration: none; letter-spacing: -0.01em; }
+.brand span { color: var(--accent); }
+form { display: flex; align-items: center; gap: 0.75rem; flex: 1; max-width: 680px; }
+input[type=search] { flex: 1; font: inherit; font-size: 1.05rem; padding: 0.55rem 0.8rem; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--fg); }
+input[type=search]:focus { outline: 2px solid var(--link); outline-offset: -1px; }
+.toggle { color: var(--muted); font-size: 0.9rem; user-select: none; white-space: nowrap; }
+main { flex: 1; width: 100%; max-width: 760px; padding: 0.5rem 1.5rem 2rem; margin-left: max(0px, calc((100vw - 1100px) / 2)); }
+.meta { color: var(--muted); font-size: 0.85rem; min-height: 1.3em; }
+ol { list-style: none; padding: 0; margin: 0; }
+li { margin: 0 0 1.4rem; }
+.title { font-size: 1.12rem; color: var(--link); text-decoration: none; }
+.title:visited { color: var(--visited); }
+.title:hover { text-decoration: underline; }
+.url { color: var(--muted); font-size: 0.85rem; overflow-wrap: anywhere; }
+.snippet { margin: 0.2rem 0 0; font-size: 0.95rem; }
+mark { background: var(--mark); color: inherit; border-radius: 2px; padding: 0 1px; }
+.scores { color: var(--muted); font: 0.75rem ui-monospace, SFMono-Regular, Menlo, monospace; margin-top: 0.15rem; opacity: 0.8; }
+.intro { color: var(--muted); max-width: 60ch; margin-top: 2rem; }
+.intro a { color: var(--link); }
+footer { display: flex; justify-content: space-between; padding: 0.8rem 1.5rem; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.8rem; }
+footer a { color: var(--muted); }

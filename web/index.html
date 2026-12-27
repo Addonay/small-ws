@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>small-ws: search the small web</title>
+<meta name="description" content="A search engine for personal websites and blogs, built from scratch in Zig.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="/">small<span>·</span>ws</a>
+  <form id="f" role="search" autocomplete="off">
+    <input id="q" name="q" type="search" placeholder="Search personal sites and blogs" aria-label="Search" autofocus>
+    <label class="toggle" title="Rerank the top 50 BM25 results with a sentence-embedding model">
+      <input id="rerank" type="checkbox" checked> rerank
+    </label>
+  </form>
+</header>
+<main>
+  <p id="meta" class="meta" aria-live="polite"></p>
+  <ol id="results"></ol>
+  <section id="intro" class="intro">
+    <p>A search engine for the <em>small web</em>: personal sites and blogs, no ads, no content farms.</p>
+    <p>The crawler, index and ranker are written in Zig. Results are ranked with BM25 over titles and text, then the top 50 are reranked by a MiniLM sentence embedding computed in Zig at query time.</p>
+    <p class="try">Try: <a href="?q=writing+a+compiler">writing a compiler</a> · <a href="?q=sourdough+starter">sourdough starter</a> · <a href="?q=self-hosting+email">self-hosting email</a> · <a href="?q=mechanical+keyboard">mechanical keyboard</a></p>
+  </section>
+</main>
+<footer>
+  <span id="stats"></span>
+  <a href="https://github.com/Addonay/small-ws">source</a>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>
