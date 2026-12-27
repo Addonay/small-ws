@@ -47,7 +47,7 @@ def main():
         seeds = os.path.join(tmp, "seeds.txt")
         open(seeds, "w").write(f"http://{site_a}/feed.xml\nhttp://{site_a}/\n")
         block = os.path.join(tmp, "block.txt")
-        open(block, "w").write("twitter.com\n")
+        open(block, "w").write("*.twitter.com\n")
         out = os.path.join(tmp, "pages.jsonl")
         env = {k: v for k, v in os.environ.items() if "proxy" not in k.lower()}
         r = subprocess.run(

@@ -1,6 +1,6 @@
 {
   "run": 3,
-  "note": "main crawl",
+  "note": "main crawl (restarted with seed-safe blocklist)",
   "sites": 9000,
   "per_host": 20,
   "max_pages": 120000,

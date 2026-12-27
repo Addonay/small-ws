@@ -176,12 +176,22 @@ pub const Crawler = struct {
         }
     }
 
-    /// A host is blocked if it, or any parent domain, is on the blocklist.
+    /// Blocklist lines are exact hosts ("wordpress.com" blocks the platform's
+    /// own pages and www., not its users' blogs) or "*.domain", which blocks
+    /// the domain and every subdomain. Seed sites are never blocked.
     pub fn isBlocked(c: *const Crawler, host_port: []const u8) bool {
         const host = if (std.mem.indexOfScalar(u8, host_port, ':')) |p| host_port[0..p] else host_port;
+        if (c.blocklist.contains(host)) return true;
+        if (std.mem.startsWith(u8, host, "www.") and c.blocklist.contains(host[4..])) return true;
+        var buf: [260]u8 = undefined;
         var h = host;
         while (true) {
-            if (c.blocklist.contains(h)) return true;
+            if (h.len + 2 <= buf.len) {
+                buf[0] = '*';
+                buf[1] = '.';
+                @memcpy(buf[2 .. 2 + h.len], h);
+                if (c.blocklist.contains(buf[0 .. 2 + h.len])) return true;
+            }
             const dot = std.mem.indexOfScalar(u8, h, '.') orelse return false;
             h = h[dot + 1 ..];
         }
@@ -475,7 +485,7 @@ fn drainInbox(w: *Worker) !void {
         const host_name = url_mod.hostOf(it.url);
         const host = w.hosts.get(host_name) orelse blk: {
             if (it.depth > c.cfg.max_new_host_depth) continue;
-            if (c.isBlocked(host_name)) continue;
+            if (it.depth > 0 and c.isBlocked(host_name)) continue;
             if (c.stats.hosts.load(.monotonic) >= c.cfg.max_hosts) continue;
             _ = c.stats.hosts.fetchAdd(1, .monotonic);
             const h = try c.gpa.create(Host);
@@ -749,6 +759,20 @@ fn followLink(w: *Worker, h: *Host, abs: []u8, depth: u8, is_feed: bool) void {
 }
 
 const testing = std.testing;
+
+test "blocklist matching" {
+    var c: Crawler = undefined;
+    c.blocklist = .{};
+    defer c.blocklist.deinit(testing.allocator);
+    try c.blocklist.put(testing.allocator, "wordpress.com", {});
+    try c.blocklist.put(testing.allocator, "*.youtube.com", {});
+    try testing.expect(c.isBlocked("wordpress.com"));
+    try testing.expect(c.isBlocked("www.wordpress.com"));
+    try testing.expect(!c.isBlocked("alice.wordpress.com"));
+    try testing.expect(c.isBlocked("youtube.com"));
+    try testing.expect(c.isBlocked("m.youtube.com:443"));
+    try testing.expect(!c.isBlocked("notyoutube.com"));
+}
 
 test "skip and feed url heuristics" {
     try testing.expect(skipUrl("https://a.org/img/cat.JPG"));
