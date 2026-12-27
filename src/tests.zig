@@ -7,4 +7,5 @@ test {
     _ = @import("simhash.zig");
     _ = @import("varint.zig");
     _ = @import("spam.zig");
+    _ = @import("crawler.zig");
 }
