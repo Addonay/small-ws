@@ -1,0 +1,36 @@
+loaded 300 seed URLs; 32 workers, budget 300s, max 2000 pages
+thread 2216 panic: reached unreachable code
+/home/runner/.local/lib/python3.14/site-packages/ziglang/lib/std/Io/Writer.zig:2376:5: 0x1113f08 in unreachableRebase (sws)
+    unreachable;
+    ^
+/home/runner/.local/lib/python3.14/site-packages/ziglang/lib/std/Io/Writer.zig:412:15: 0x10f806e in streamInner (sws)
+    try rebase(w, preserve, minimum_len);
+              ^
+/home/runner/.local/lib/python3.14/site-packages/ziglang/lib/std/compress/flate/Decompress.zig:256:23: 0x10f50a3 in streamIndirectInner (sws)
+    return streamInner(d, w, limit) catch |err| switch (err) {
+                      ^
+/home/runner/.local/lib/python3.14/site-packages/ziglang/lib/std/compress/flate/Decompress.zig:164:31: 0x10f4fe5 in readVec (sws)
+    return streamIndirectInner(d);
+                              ^
+/home/runner/.local/lib/python3.14/site-packages/ziglang/lib/std/Io/Reader.zig:372:37: 0x1070a4b in readVec (sws)
+        return n + (r.vtable.readVec(r, data[i..]) catch |err| switch (err) {
+                                    ^
+/home/runner/.local/lib/python3.14/site-packages/ziglang/lib/std/Io/Reader.zig:631:21: 0x105b69b in readSliceShort (sws)
+        i += readVec(r, &data) catch |err| switch (err) {
+                    ^
+/home/runner/work/small-ws/small-ws/src/crawler.zig:455:44: 0x1056be6 in fetch (sws)
+    const total = try reader.readSliceShort(w.body_buf);
+                                           ^
+/home/runner/work/small-ws/small-ws/src/crawler.zig:622:26: 0x105d25a in processUrl (sws)
+    const res = try fetch(w, arena, item.url, item.is_feed);
+                         ^
+/home/runner/work/small-ws/small-ws/src/crawler.zig:608:19: 0x1067e26 in workerLoop (sws)
+        processUrl(w, h, item, arena) catch |e| {
+                  ^
+/home/runner/work/small-ws/small-ws/src/crawler.zig:461:15: 0x103543e in entryFn (sws)
+    workerLoop(w) catch |e| log.err("worker {d} stopped: {}", .{ w.id, e });
+              ^
+???:?:?: 0x7f5ee16abf2a in ??? (libc.so.6)
+Unwind information for `libc.so.6:0x7f5ee16abf2a` was not available, trace may be incomplete
+
+???:?:?: 0x7f5ee173f65b in ??? (libc.so.6)
