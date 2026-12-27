@@ -7,7 +7,7 @@ beyond the standard library. Python is used only to measure ranking quality.
 
 ![demo](docs/demo.gif)
 
-**Status:** {{STATUS}}
+**Status:** working end to end on a crawl of 120,054 pages from 11,805 personal sites; not deployed yet.
 
 ## What it does
 
@@ -27,18 +27,53 @@ beyond the standard library. Python is used only to measure ranking quality.
    vocabulary, delta- and varint-compressed posting lists, a document store,
    a link-based prior and 384-dimensional page embeddings, all read with
    `mmap`.
-4. **Ranks** with BM25F (titles weighted 3x), keeps at most two results per
-   site, and reranks the top 50 by fusing BM25 with the cosine similarity of
-   the query and page embeddings. The query embedding is computed **in Zig**
-   by a from-scratch implementation of all-MiniLM-L6-v2 (WordPiece tokenizer
-   and transformer forward pass) that matches the Python library to 2e-7.
+4. **Ranks** two ways at once: BM25F over titles (weighted 3x) and text, and
+   cosine similarity between the query's and every page's sentence embedding.
+   The top 50 of each are fused, and at most two results per site are kept.
+   The query embedding is computed **in Zig** by a from-scratch implementation
+   of all-MiniLM-L6-v2 (WordPiece tokenizer and transformer forward pass) that
+   matches the Python library to within 2e-7.
 5. **Proves it.** 100 queries with written relevance descriptions, pooled
    blind judgments on a 0 to 2 scale, and P@10, nDCG@10 and MRR with bootstrap
    confidence intervals and paired significance tests.
 
 ## Results
 
-{{RESULTS}}
+**The crawl.** One GitHub Actions run fetched 120,054 pages from 11,805 sites
+in 17 minutes (151,130 requests, 11.6 GB) with 128 threads, 2 seconds between
+requests to the same site. robots.txt kept it away from 805 URLs. After
+filtering (9,513 thin pages, 2,596 duplicate URLs, 1,990 near-duplicates,
+1,093 noindex pages, 648 spam pages), the index holds **104,214 pages from
+10,787 sites**: 1.08 million terms, 34.5 million postings, 661 MB on disk
+including the page text for snippets and 384-d embeddings.
+
+**Speed** on one 2.3 GHz Xeon core: BM25F answers in 0.6 ms at the median
+(1.6 ms p95); hybrid search, including running the MiniLM encoder on the query,
+in 15 ms (17 ms p95). Indexing takes 23 seconds.
+
+**Quality** on 100 queries and 2,253 graded judgments
+([details](eval/RESULTS.md)):
+
+| system | P@10 | nDCG@10 | MRR@10 |
+|---|---|---|---|
+| BM25F | 0.694 | 0.589 | 0.838 |
+| BM25F + link prior | 0.658 | 0.533 | 0.787 |
+| Dense (MiniLM over all pages) | 0.769 | 0.688 | 0.937 |
+| BM25F top 50 reranked by MiniLM | 0.772 | 0.670 | 0.926 |
+| **Hybrid (both candidate lists fused)** | **0.824** | **0.733** | **0.945** |
+
+Hybrid beats BM25F by 13 points of P@10 and 14 of nDCG@10, and dense retrieval
+by 5 and 4.5 (all p < 0.001, paired randomisation test). The fusion weight was
+chosen by two-fold cross-validation; the cross-validated scores (P@10 0.819,
+nDCG@10 0.731) match the table. Two findings were not what I expected:
+reranking the BM25 list is no better than dense retrieval alone, because it
+cannot bring in pages BM25 never found; and the link prior hurts, because
+personal sites rarely link to each other's posts, so it mostly promotes home
+pages.
+
+**Spam filtering** was audited by hand ([details](eval/SPAM_AUDIT.md)). On
+sites found through links it is right about 7 times in 10; on the human-reviewed
+seed sites it was wrong every time, so it is not applied there.
 
 ## Architecture
 
@@ -105,7 +140,22 @@ saving it (see `crawl/README.md`).
 
 ## Limits, honestly
 
-{{LIMITS}}
+- **Scale.** About 104,000 pages, not millions. The crawler was not the limit
+  (it ran at 116 pages a second); the time to embed pages on CPU in CI (about
+  95 minutes for this crawl) and the size of the data were.
+- **One judge.** Every relevance judgment was made by Claude under written
+  guidelines, blind to system and rank. Absolute scores depend on that judge;
+  the comparisons between systems are the stronger result.
+- **Recall is not measured.** Pools are the systems' top 10s.
+- **Zig 0.15.2's std.http** panicked twice during early crawls (in its body
+  drain and in gzip decoding). The crawler works around both: it asks for
+  uncompressed responses and never lets the library drain a body. Requests
+  can still block in a TLS handshake, since std.http has no connect timeout;
+  20 of 128 threads were stuck that way at the end of the crawl, and the
+  crawler shuts down without waiting for them.
+- **English only, in practice**: the seed list is English and the tokenizer
+  stems English. Other languages are indexed but not stemmed.
+- **The spam filter** is hand-weighted heuristics, audited on 100 pages.
 
 ## Credits
 

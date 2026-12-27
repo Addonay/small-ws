@@ -38,7 +38,7 @@ def main():
              outlinks=[]),
         page("https://bo.example/zig-mention", "Weekend notes",
              "I tried Zig this weekend and liked the allocator design, but mostly I built keyboards. " + FILLER),
-        page("https://farm.example/a", "Best allocators 2024", "zig allocators zig allocators " + FILLER, spam=9),
+        page("https://farm.example/a", "Best allocators 2024", "zig allocators zig allocators " + FILLER, spam=9, depth=1),
         page("https://ada.example/private", "Hidden", "zig allocators secret " + FILLER, noindex=True),
         page("https://ada.example/thin", "Thin", "zig allocators", words=2),
     ]

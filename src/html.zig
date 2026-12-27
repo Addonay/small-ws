@@ -147,6 +147,7 @@ pub fn decodeEntities(gpa: Allocator, out: *std.ArrayList(u8), s: []const u8) !v
                 .{ "hellip", 0x2026 }, .{ "rsquo", 0x2019 }, .{ "lsquo", 0x2018 }, .{ "rdquo", 0x201D },
                 .{ "ldquo", 0x201C }, .{ "copy", 0xA9 },    .{ "middot", 0xB7 }, .{ "eacute", 0xE9 },
                 .{ "laquo", 0xAB },  .{ "raquo", 0xBB },   .{ "times", 0xD7 },  .{ "bull", 0x2022 },
+                .{ "mldr", 0x2026 }, .{ "rarr", 0x2192 },  .{ "larr", 0x2190 }, .{ "shy", 0xAD },
             };
             for (named) |n| if (std.mem.eql(u8, ent, n[0])) {
                 cp = n[1];

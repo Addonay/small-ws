@@ -29,8 +29,8 @@ const shot = async (repeat = 1) => {
 };
 await shot(8);
 for (const q of queries) {
-  await page.click("#q", { clickCount: 3 });
-  await page.keyboard.press("Backspace");
+  await page.$eval("#q", (e) => { e.value = ""; });
+  await page.focus("#q");
   for (const ch of q) {
     await page.keyboard.type(ch);
     await shot();

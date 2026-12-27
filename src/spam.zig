@@ -10,9 +10,11 @@ const tokenizer = @import("tokenizer.zig");
 
 /// Pages scoring at least this are flagged.
 pub const threshold: u32 = 4;
-/// Seed sites were reviewed by people for Kagi's list, so their pages need
-/// stronger evidence before they are dropped.
-pub const seed_threshold: u32 = 7;
+/// Seed sites were reviewed by people for Kagi's list. A hand audit of 50
+/// flagged pages (eval/SPAM_AUDIT.md) found every flagged seed-site page was a
+/// personal site, mostly blogs carrying AdSense, so the score is not applied
+/// to seed sites at all.
+pub const seed_threshold: u32 = std.math.maxInt(u32);
 
 pub const Report = struct {
     score: u32,

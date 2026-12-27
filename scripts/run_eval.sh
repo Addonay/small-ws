@@ -12,4 +12,7 @@ $sws search --index "$idx" --queries $q --k 10 --tag dense --dense --model "$mod
 for a in 0.0 0.2 0.3 0.4 0.5 0.6 0.7 0.8; do
   $sws search --index "$idx" --queries $q --k 10 --tag "rerank_a$a" --rerank --alpha "$a" --model "$model" --run "$out/rerank_a$a.trec"
 done
+for a in 0.2 0.3 0.4 0.5 0.6; do
+  $sws search --index "$idx" --queries $q --k 10 --tag "hybrid_a$a" --hybrid --alpha "$a" --model "$model" --run "$out/hybrid_a$a.trec"
+done
 ls "$out"

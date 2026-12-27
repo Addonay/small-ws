@@ -20,12 +20,13 @@ def main():
     ap.add_argument("qrels")
     ap.add_argument("runs_dir")
     ap.add_argument("--metric", default="ndcg10")
+    ap.add_argument("--prefix", default="rerank_a", help="run files named PREFIX<alpha>.trec")
     ap.add_argument("--json")
     args = ap.parse_args()
     qrels = ev.read_qrels(args.qrels)
     runs = {}
-    for path in sorted(glob.glob(os.path.join(args.runs_dir, "rerank_a*.trec"))):
-        alpha = float(os.path.basename(path)[len("rerank_a"):-len(".trec")])
+    for path in sorted(glob.glob(os.path.join(args.runs_dir, args.prefix + "*.trec"))):
+        alpha = float(os.path.basename(path)[len(args.prefix):-len(".trec")])
         runs[alpha] = ev.per_query(qrels, ev.read_run(path))
     qids = sorted(qrels, key=int)
     folds = [[q for q in qids if int(q) % 2 == 1], [q for q in qids if int(q) % 2 == 0]]

@@ -23,7 +23,7 @@ def main():
         row = {"url": p["url"], "host": p["host"], "depth": p["depth"], "spam": p["spam"],
                "reasons": [r for i, r in enumerate(REASONS) if p["spam_reasons"] >> i & 1],
                "title": p["title"][:120], "text": p["text"][:600]}
-        (flagged if p["spam"] >= (7 if p["depth"] == 0 else 4) else kept).append(row)
+        (flagged if p["spam"] >= (10**9 if p["depth"] == 0 else 4) else kept).append(row)
     rng = random.Random(5)
     # One page per host so a single big site cannot dominate the sample.
     def per_host(rows):

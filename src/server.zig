@@ -134,7 +134,10 @@ fn apiSearch(ctx: *Ctx, req: *std.http.Server.Request, target: []const u8) !void
     defer arena.deinit();
     const a = arena.allocator();
     const t0 = std.time.nanoTimestamp();
-    const hits = try ctx.engine.search(ctx.gpa, q, @min(k, 50), ctx.params, want_rerank);
+    // With a model loaded the default is hybrid retrieval (the best system in
+    // eval/); rerank=0 gives plain BM25 for comparison.
+    const use_hybrid = want_rerank and ctx.engine.encoder != null and ctx.engine.idx.hdr.emb_dim > 0 and q.len > 0;
+    const hits = if (use_hybrid) try ctx.engine.hybrid(ctx.gpa, q, @min(k, 50), ctx.params) else try ctx.engine.search(ctx.gpa, q, @min(k, 50), ctx.params, false);
     defer ctx.gpa.free(hits);
     const us = @divTrunc(std.time.nanoTimestamp() - t0, 1000);
     const terms = try search.queryTerms(ctx.gpa, q);
@@ -144,7 +147,7 @@ fn apiSearch(ctx: *Ctx, req: *std.http.Server.Request, target: []const u8) !void
     try req.respond(out.written(), .{ .extra_headers = &.{
         .{ .name = "content-type", .value = "application/json; charset=utf-8" },
         .{ .name = "access-control-allow-origin", .value = "*" },
-        .{ .name = "x-reranked", .value = if (want_rerank and ctx.engine.encoder != null) "1" else "0" },
+        .{ .name = "x-ranking", .value = if (use_hybrid) "hybrid" else "bm25" },
     } });
 }
 

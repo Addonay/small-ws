@@ -18,7 +18,8 @@ pub const Params = struct {
     /// BM25 candidates handed to the reranker.
     rerank_depth: u32 = 50,
     /// Final score = alpha * bm25_norm + (1 - alpha) * cosine_norm.
-    alpha: f32 = 0.5,
+    /// 0.3 is what two-fold cross-validation picked on the judged queries.
+    alpha: f32 = 0.3,
 };
 
 pub const Doc = struct {
@@ -352,6 +353,10 @@ pub const Engine = struct {
         const enc = e.encoder orelse return error.NoEncoder;
         const qemb = try enc.embed(gpa, q);
         defer gpa.free(qemb);
+        return e.denseWith(gpa, qemb, k, p);
+    }
+
+    fn denseWith(e: *Engine, gpa: Allocator, qemb: []const f32, k: usize, p: Params) ![]Hit {
         var heap = std.PriorityQueue(Hit, void, struct {
             fn cmp(_: void, a: Hit, b: Hit) std.math.Order {
                 return std.math.order(a.score, b.score);
@@ -379,6 +384,46 @@ pub const Engine = struct {
         return gpa.realloc(hits, @min(n, k));
     }
 
+    /// Hybrid retrieval: the union of the BM25 top `rerank_depth` and the dense
+    /// top `rerank_depth`, scored by the same min-max fusion as `rerank`.
+    /// Reranking alone can only reorder what BM25 found; this also lets in
+    /// pages that share no words with the query.
+    pub fn hybrid(e: *Engine, gpa: Allocator, q: []const u8, k: usize, p: Params) ![]Hit {
+        const enc = e.encoder orelse return error.NoEncoder;
+        const terms = try queryTerms(gpa, q);
+        defer freeTerms(gpa, terms);
+        const lex = try bm25(gpa, &e.idx, terms, 1000, p);
+        defer gpa.free(lex);
+        var lex_score: std.AutoHashMapUnmanaged(u32, struct { s: f32, r: u32 }) = .{};
+        defer lex_score.deinit(gpa);
+        for (lex, 0..) |h, i| try lex_score.put(gpa, h.doc, .{ .s = h.bm25, .r = @intCast(i + 1) });
+        const qemb = try enc.embed(gpa, q);
+        defer gpa.free(qemb);
+        var dp = p;
+        dp.max_per_host = 0;
+        const den = try e.denseWith(gpa, qemb, p.rerank_depth / 4 + 1, dp); // keeps up to 4x k before diversity
+        defer gpa.free(den);
+        var cand: std.ArrayList(Hit) = .empty;
+        defer cand.deinit(gpa);
+        var seen: std.AutoHashMapUnmanaged(u32, void) = .{};
+        defer seen.deinit(gpa);
+        for (lex[0..@min(lex.len, p.rerank_depth)]) |h| {
+            try seen.put(gpa, h.doc, {});
+            var hh = h;
+            hh.bm25_rank = lex_score.get(h.doc).?.r;
+            try cand.append(gpa, hh);
+        }
+        for (den) |h| {
+            if (seen.contains(h.doc)) continue;
+            try seen.put(gpa, h.doc, {});
+            const ls = lex_score.get(h.doc);
+            try cand.append(gpa, .{ .doc = h.doc, .score = 0, .bm25 = if (ls) |x| x.s else 0, .bm25_rank = if (ls) |x| x.r else 0 });
+        }
+        rerank(&e.idx, cand.items, qemb, p.alpha);
+        const n = try diversify(&e.idx, cand.items, p.max_per_host, gpa);
+        return gpa.dupe(Hit, cand.items[0..@min(n, k)]);
+    }
+
     /// Full pipeline: BM25 top `depth`, optional rerank, host diversity, top k.
     pub fn search(e: *Engine, gpa: Allocator, q: []const u8, k: usize, p: Params, use_rerank: bool) ![]Hit {
         const terms = try queryTerms(gpa, q);
@@ -403,6 +448,7 @@ const SearchOpts = struct {
     json: bool = false,
     rerank: bool = false,
     dense: bool = false,
+    hybrid: bool = false,
     model: ?[]const u8 = null,
     params: Params = .{},
     queries: ?[]const u8 = null,
@@ -423,6 +469,8 @@ fn parseOpts(args: *main.Args, query: *std.ArrayList(u8), gpa: Allocator) !Searc
             o.rerank = true;
         } else if (std.mem.eql(u8, a, "--dense")) {
             o.dense = true;
+        } else if (std.mem.eql(u8, a, "--hybrid")) {
+            o.hybrid = true;
         } else if (std.mem.eql(u8, a, "--model")) {
             o.model = args.value(a);
         } else if (std.mem.eql(u8, a, "--alpha")) {
@@ -454,7 +502,7 @@ fn parseOpts(args: *main.Args, query: *std.ArrayList(u8), gpa: Allocator) !Searc
 
 fn openEngine(gpa: Allocator, o: SearchOpts) !Engine {
     var e: Engine = .{ .idx = try Index.open(o.index) };
-    if (o.rerank or o.dense) {
+    if (o.rerank or o.dense or o.hybrid) {
         const dir = o.model orelse main.fatal("--rerank and --dense need --model DIR", .{});
         e.encoder = try @import("bert.zig").Encoder.load(gpa, dir);
     }
@@ -491,7 +539,7 @@ pub fn cmdSearch(gpa: Allocator, args: *main.Args) !void {
             const tab = std.mem.indexOfScalar(u8, l, '\t') orelse continue;
             const qid = l[0..tab];
             const tq = std.time.nanoTimestamp();
-            const hits = if (o.dense) try engine.dense(gpa, l[tab + 1 ..], o.k, o.params) else try engine.search(gpa, l[tab + 1 ..], o.k, o.params, o.rerank);
+            const hits = if (o.hybrid) try engine.hybrid(gpa, l[tab + 1 ..], o.k, o.params) else if (o.dense) try engine.dense(gpa, l[tab + 1 ..], o.k, o.params) else try engine.search(gpa, l[tab + 1 ..], o.k, o.params, o.rerank);
             defer gpa.free(hits);
             try times.append(gpa, @as(f64, @floatFromInt(std.time.nanoTimestamp() - tq)) / 1e6);
             for (hits, 0..) |h, rank| {
@@ -514,7 +562,7 @@ pub fn cmdSearch(gpa: Allocator, args: *main.Args) !void {
 
     if (qbuf.items.len == 0) main.fatal("no query", .{});
     const t0 = std.time.nanoTimestamp();
-    const hits = if (o.dense) try engine.dense(gpa, qbuf.items, o.k, o.params) else try engine.search(gpa, qbuf.items, o.k, o.params, o.rerank);
+    const hits = if (o.hybrid) try engine.hybrid(gpa, qbuf.items, o.k, o.params) else if (o.dense) try engine.dense(gpa, qbuf.items, o.k, o.params) else try engine.search(gpa, qbuf.items, o.k, o.params, o.rerank);
     defer gpa.free(hits);
     const us = @divTrunc(std.time.nanoTimestamp() - t0, 1000);
     const terms = try queryTerms(gpa, qbuf.items);
