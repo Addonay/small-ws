@@ -1,0 +1,14 @@
+{
+  "run": 2,
+  "note": "smoke test after disabling gzip",
+  "sites": 150,
+  "per_host": 5,
+  "max_pages": 2000,
+  "max_hosts": 400,
+  "depth": 1,
+  "workers": 32,
+  "delay_ms": 2000,
+  "budget_s": 300,
+  "embed": true,
+  "export_model": false
+}

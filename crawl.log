@@ -1,0 +1,33 @@
+loaded 300 seed URLs; 32 workers, budget 300s, max 2000 pages
+[   10s] requests=721 pages=221 feeds=115 hosts=400 dead=11 http_err=16 net_err=9 robots_blocked=2 skipped_type=2 MB=37
+[   20s] requests=1471 pages=871 feeds=117 hosts=400 dead=11 http_err=63 net_err=25 robots_blocked=7 skipped_type=11 MB=123
+[   30s] requests=1794 pages=1148 feeds=117 hosts=400 dead=15 http_err=84 net_err=55 robots_blocked=10 skipped_type=16 MB=162
+[   40s] requests=1889 pages=1196 feeds=117 hosts=400 dead=18 http_err=95 net_err=95 robots_blocked=11 skipped_type=18 MB=167
+[   50s] requests=1910 pages=1198 feeds=117 hosts=400 dead=23 http_err=100 net_err=108 robots_blocked=11 skipped_type=19 MB=167
+[   60s] requests=1919 pages=1201 feeds=117 hosts=400 dead=23 http_err=104 net_err=108 robots_blocked=11 skipped_type=21 MB=167
+[   70s] requests=1925 pages=1204 feeds=117 hosts=400 dead=23 http_err=106 net_err=108 robots_blocked=11 skipped_type=21 MB=168
+[   80s] requests=1925 pages=1204 feeds=117 hosts=400 dead=23 http_err=107 net_err=108 robots_blocked=11 skipped_type=21 MB=168
+[   90s] requests=1927 pages=1205 feeds=117 hosts=400 dead=23 http_err=108 net_err=108 robots_blocked=11 skipped_type=21 MB=168
+[  100s] requests=1929 pages=1205 feeds=117 hosts=400 dead=23 http_err=108 net_err=108 robots_blocked=11 skipped_type=23 MB=168
+[  110s] requests=1930 pages=1205 feeds=117 hosts=400 dead=23 http_err=108 net_err=108 robots_blocked=11 skipped_type=24 MB=168
+[  120s] requests=1931 pages=1205 feeds=117 hosts=400 dead=24 http_err=109 net_err=108 robots_blocked=11 skipped_type=24 MB=168
+[  130s] requests=1933 pages=1205 feeds=117 hosts=400 dead=24 http_err=111 net_err=108 robots_blocked=11 skipped_type=24 MB=168
+[  140s] requests=1951 pages=1208 feeds=119 hosts=400 dead=26 http_err=113 net_err=115 robots_blocked=11 skipped_type=25 MB=168
+[  150s] requests=1993 pages=1236 feeds=119 hosts=400 dead=27 http_err=119 net_err=123 robots_blocked=11 skipped_type=26 MB=170
+[  160s] requests=2024 pages=1255 feeds=119 hosts=400 dead=27 http_err=123 net_err=129 robots_blocked=11 skipped_type=29 MB=173
+[  170s] requests=2041 pages=1255 feeds=119 hosts=400 dead=27 http_err=134 net_err=134 robots_blocked=11 skipped_type=30 MB=173
+[  180s] requests=2049 pages=1256 feeds=119 hosts=400 dead=28 http_err=140 net_err=135 robots_blocked=11 skipped_type=30 MB=173
+[  190s] requests=2052 pages=1256 feeds=119 hosts=400 dead=30 http_err=142 net_err=135 robots_blocked=11 skipped_type=31 MB=173
+[  200s] requests=2054 pages=1256 feeds=119 hosts=400 dead=31 http_err=144 net_err=135 robots_blocked=11 skipped_type=31 MB=173
+[  210s] requests=2054 pages=1256 feeds=119 hosts=400 dead=31 http_err=144 net_err=135 robots_blocked=11 skipped_type=31 MB=173
+[  220s] requests=2054 pages=1256 feeds=119 hosts=400 dead=31 http_err=144 net_err=135 robots_blocked=11 skipped_type=31 MB=173
+[  230s] requests=2055 pages=1256 feeds=119 hosts=400 dead=31 http_err=144 net_err=135 robots_blocked=11 skipped_type=32 MB=173
+[  240s] requests=2055 pages=1256 feeds=119 hosts=400 dead=31 http_err=144 net_err=135 robots_blocked=11 skipped_type=32 MB=173
+[  250s] requests=2055 pages=1256 feeds=119 hosts=400 dead=31 http_err=144 net_err=135 robots_blocked=11 skipped_type=32 MB=173
+[  260s] requests=2056 pages=1256 feeds=119 hosts=400 dead=31 http_err=145 net_err=135 robots_blocked=11 skipped_type=32 MB=173
+[  270s] requests=2056 pages=1256 feeds=119 hosts=400 dead=31 http_err=145 net_err=135 robots_blocked=11 skipped_type=32 MB=173
+[  280s] requests=2056 pages=1256 feeds=119 hosts=400 dead=31 http_err=145 net_err=135 robots_blocked=11 skipped_type=32 MB=173
+[  290s] requests=2057 pages=1256 feeds=119 hosts=400 dead=31 http_err=145 net_err=135 robots_blocked=11 skipped_type=33 MB=173
+[  300s] requests=2057 pages=1256 feeds=119 hosts=400 dead=31 http_err=145 net_err=135 robots_blocked=11 skipped_type=33 MB=173
+[  335s] requests=2057 pages=1256 feeds=119 hosts=400 dead=31 http_err=145 net_err=135 robots_blocked=11 skipped_type=33 MB=173
+warning(crawl): 1 workers were stuck in network calls at shutdown
