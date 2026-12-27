@@ -19,7 +19,7 @@ pub const Config = struct {
     eps: f32 = 1e-12,
 };
 
-const F = []align(1) const f32;
+const F = []const f32;
 
 const Layer = struct {
     q_w: F,
@@ -44,6 +44,7 @@ pub const Encoder = struct {
     gpa: Allocator,
     cfg: Config,
     map: []align(std.heap.page_size_min) const u8,
+    weights: std.heap.ArenaAllocator,
     word: F,
     pos: F,
     tok_type: F,
@@ -94,6 +95,8 @@ pub const Encoder = struct {
         const T = struct {
             obj: std.json.ObjectMap,
             data: []const u8,
+            gpa: Allocator,
+            /// Copies the tensor into aligned memory so the matmuls can use vector loads.
             fn get(self: @This(), name: []const u8, numel: usize) !F {
                 var buf: [128]u8 = undefined;
                 const v = self.obj.get(name) orelse self.obj.get(std.fmt.bufPrint(&buf, "bert.{s}", .{name}) catch unreachable) orelse {
@@ -108,11 +111,13 @@ pub const Encoder = struct {
                     std.debug.print("tensor {s}: expected {d} floats, found {d}\n", .{ name, numel, (en - s) / 4 });
                     return error.ShapeMismatch;
                 }
-                const p: [*]align(1) const f32 = @ptrCast(self.data.ptr + s);
-                return p[0..numel];
+                const out = try self.gpa.alloc(f32, numel);
+                @memcpy(std.mem.sliceAsBytes(out), self.data[s..en]);
+                return out;
             }
         };
-        const t = T{ .obj = parsed.object, .data = data };
+        e.weights = std.heap.ArenaAllocator.init(gpa);
+        const t = T{ .obj = parsed.object, .data = data, .gpa = e.weights.allocator() };
         const c = e.cfg;
         const vocab_size = id;
         e.word = try t.get("embeddings.word_embeddings.weight", vocab_size * c.hidden);
@@ -165,6 +170,7 @@ pub const Encoder = struct {
     }
 
     pub fn deinit(e: *Encoder) void {
+        e.weights.deinit();
         std.posix.munmap(e.map);
         e.vocab.deinit(e.gpa);
         e.gpa.free(e.vocab_data);
@@ -351,18 +357,20 @@ pub const Encoder = struct {
 };
 
 /// y[n x out] = x[n x in] * W^T + b, with W stored row-major as [out x in].
+/// The loop runs over weight rows on the outside so each row is read from
+/// memory once and reused for every token: the weights (88 MB) do not fit in
+/// cache, the activations do.
 fn linear(y: []f32, x: []const f32, w: F, b: F, n: usize, in: usize, out: usize) void {
-    const V = 8;
-    for (0..n) |i| {
-        const xr = x[i * in ..][0..in];
-        for (0..out) |o| {
-            const wr = w[o * in ..][0..in];
+    const V = 16;
+    for (0..out) |o| {
+        const wr = w[o * in ..][0..in];
+        for (0..n) |i| {
+            const xr = x[i * in ..][0..in];
             var acc: @Vector(V, f32) = @splat(0);
             var j: usize = 0;
             while (j + V <= in) : (j += V) {
                 const xv: @Vector(V, f32) = xr[j..][0..V].*;
-                var wv: @Vector(V, f32) = undefined;
-                inline for (0..V) |t| wv[t] = wr[j + t];
+                const wv: @Vector(V, f32) = wr[j..][0..V].*;
                 acc += xv * wv;
             }
             var s = @reduce(.Add, acc);
