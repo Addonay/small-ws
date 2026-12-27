@@ -34,6 +34,8 @@ pub const Hit = struct {
     score: f32,
     bm25: f32,
     cosine: f32 = 0,
+    /// 1-based rank in the BM25 list before reranking (0 = not ranked by BM25).
+    bm25_rank: u32 = 0,
 };
 
 pub const Index = struct {
@@ -383,6 +385,7 @@ pub const Engine = struct {
         defer freeTerms(gpa, terms);
         const depth = @max(k * 4, p.rerank_depth);
         const hits = try bm25(gpa, &e.idx, terms, depth, p);
+        for (hits, 0..) |*h, i| h.bm25_rank = @intCast(i + 1);
         if (use_rerank and e.encoder != null and e.idx.hdr.emb_dim > 0) {
             const n = @min(hits.len, p.rerank_depth);
             const qemb = try e.encoder.?.embed(gpa, q);
@@ -479,14 +482,18 @@ pub fn cmdSearch(gpa: Allocator, args: *main.Args) !void {
         const rw = &fw.interface;
         var lines = std.mem.splitScalar(u8, data, '\n');
         var nq: usize = 0;
+        var times: std.ArrayList(f64) = .empty;
+        defer times.deinit(gpa);
         const t0 = std.time.nanoTimestamp();
         while (lines.next()) |line| {
             const l = std.mem.trim(u8, line, " \r");
             if (l.len == 0 or l[0] == '#') continue;
             const tab = std.mem.indexOfScalar(u8, l, '\t') orelse continue;
             const qid = l[0..tab];
+            const tq = std.time.nanoTimestamp();
             const hits = if (o.dense) try engine.dense(gpa, l[tab + 1 ..], o.k, o.params) else try engine.search(gpa, l[tab + 1 ..], o.k, o.params, o.rerank);
             defer gpa.free(hits);
+            try times.append(gpa, @as(f64, @floatFromInt(std.time.nanoTimestamp() - tq)) / 1e6);
             for (hits, 0..) |h, rank| {
                 try rw.print("{s}\tQ0\t{s}\t{d}\t{d:.6}\t{s}\n", .{ qid, engine.idx.doc(h.doc).url, rank + 1, h.score, o.tag });
             }
@@ -494,7 +501,14 @@ pub fn cmdSearch(gpa: Allocator, args: *main.Args) !void {
         }
         try rw.flush();
         const ms = @as(f64, @floatFromInt(std.time.nanoTimestamp() - t0)) / 1e6;
-        std.debug.print("{d} queries in {d:.1} ms ({d:.2} ms/query)\n", .{ nq, ms, ms / @as(f64, @floatFromInt(@max(nq, 1))) });
+        std.mem.sort(f64, times.items, {}, std.sort.asc(f64));
+        const pct = struct {
+            fn at(xs: []const f64, q: f64) f64 {
+                if (xs.len == 0) return 0;
+                return xs[@min(xs.len - 1, @as(usize, @intFromFloat(q * @as(f64, @floatFromInt(xs.len)))))];
+            }
+        };
+        std.debug.print("{d} queries in {d:.1} ms ({d:.2} ms/query; p50 {d:.2} ms, p95 {d:.2} ms, max {d:.2} ms)\n", .{ nq, ms, ms / @as(f64, @floatFromInt(@max(nq, 1))), pct.at(times.items, 0.5), pct.at(times.items, 0.95), pct.at(times.items, 1.0) });
         return;
     }
 
@@ -550,6 +564,8 @@ pub fn writeJson(arena: Allocator, w: *std.Io.Writer, idx: *const Index, hits: [
         try js.write(h.bm25);
         try js.objectField("cosine");
         try js.write(h.cosine);
+        try js.objectField("bm25_rank");
+        try js.write(h.bm25_rank);
         try js.objectField("snippet");
         try js.beginArray();
         const segs = try snippet(arena, d.text, @ptrCast(terms), 32);

@@ -18,7 +18,11 @@ function render(data, ms) {
   meta.textContent = n
     ? `${n} results from ${data.n_docs.toLocaleString()} pages · ${(data.micros / 1000).toFixed(1)} ms in the engine, ${ms} ms total`
     : `No results among ${data.n_docs.toLocaleString()} pages. The small web is small; try fewer or broader words.`;
-  for (const r of data.results) {
+  const moved = (r, i) => {
+    if (!r.cosine || !r.bm25_rank || r.bm25_rank === i + 1) return "";
+    return r.bm25_rank > i + 1 ? ` · ↑ from #${r.bm25_rank}` : ` · ↓ from #${r.bm25_rank}`;
+  };
+  data.results.forEach((r, i) => {
     const snip = el("p", { class: "snippet" });
     for (const [text, hit] of r.snippet) snip.append(hit ? el("mark", {}, text) : text);
     const title = r.title || r.url;
@@ -27,9 +31,9 @@ function render(data, ms) {
       el("a", { class: "title", href: r.url, rel: "noopener" }, title),
       el("div", { class: "url" }, display),
       snip,
-      el("div", { class: "scores", title: "BM25 score and cosine similarity of the page and query embeddings" },
-        `bm25 ${r.bm25.toFixed(2)}${r.cosine ? ` · cos ${r.cosine.toFixed(3)}` : ""}`)));
-  }
+      el("div", { class: "scores", title: "BM25 score, cosine similarity of page and query embeddings, and the rank BM25 alone gave" },
+        `bm25 ${r.bm25.toFixed(2)}${r.cosine ? ` · cos ${r.cosine.toFixed(3)}` : ""}${moved(r, i)}`)));
+  });
 }
 
 async function run(push = true) {
