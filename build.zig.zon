@@ -1,0 +1,8 @@
+.{
+    .name = .small_web_search,
+    .version = "0.1.0",
+    .fingerprint = 0xa7a060566d1c97d7,
+    .minimum_zig_version = "0.15.2",
+    .dependencies = .{},
+    .paths = .{ "build.zig", "build.zig.zon", "src" },
+}
