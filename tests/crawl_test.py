@@ -71,7 +71,19 @@ def main():
         assert by[f"http://{site_b}/"]["spam"] >= 3, by[f"http://{site_b}/"]["spam"]
         assert by[f"http://{site_a}/"]["spam"] == 0
         assert by[f"http://{site_b}/"]["depth"] == 1
-        print(f"crawl test passed: {len(pages)} pages")
+        # Resume: a first attempt stopped after 3 pages, a second attempt
+        # skips those and must end with the same set and no repeats.
+        first = os.path.join(tmp, "first.jsonl"); second = os.path.join(tmp, "second.jsonl")
+        base = [SWS, "crawl", "--seeds", seeds, "--blocklist", block, "--workers", "4",
+                "--delay-ms", "20", "--budget-s", "30", "--timeout-s", "5"]
+        subprocess.run(base + ["--out", first, "--max-pages", "3"], env=env, capture_output=True, timeout=90, check=True)
+        subprocess.run(base + ["--out", second, "--skip", first], env=env, capture_output=True, timeout=90, check=True)
+        a1 = [json.loads(l)["url"] for l in open(first)]
+        a2 = [json.loads(l)["url"] for l in open(second)]
+        assert 3 <= len(a1) <= 4 + 3, a1
+        assert not set(a1) & set(a2), set(a1) & set(a2)
+        assert set(a1) | set(a2) == want, (set(a1) | set(a2)) ^ want
+        print(f"crawl test passed: {len(pages)} pages; resume split {len(a1)}+{len(a2)}")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 

@@ -9,7 +9,7 @@ const usage =
     \\Usage:
     \\  sws crawl  --seeds FILE --out pages.jsonl [--blocklist FILE] [--workers N]
     \\             [--max-pages N] [--per-host N] [--max-hosts N] [--depth N]
-    \\             [--seed-limit N] [--delay-ms N] [--budget-s N]
+    \\             [--seed-limit N] [--delay-ms N] [--budget-s N] [--skip earlier.jsonl]
     \\  sws index  --pages pages.jsonl [--pages more.jsonl] --out index.sws
     \\  sws search --index index.sws [--k 10] [--json] QUERY...
     \\  sws serve  --index index.sws [--port 8080] [--web web/] [--model DIR --emb FILE]
@@ -66,6 +66,8 @@ pub fn main() !void {
 
 fn cmdCrawl(gpa: std.mem.Allocator, args: *Args) !void {
     var cfg: crawler.Config = .{ .seeds_path = "", .out_path = "" };
+    var skips: std.ArrayList([]const u8) = .empty;
+    defer skips.deinit(gpa);
     while (args.next()) |a| {
         if (std.mem.eql(u8, a, "--seeds")) {
             cfg.seeds_path = args.value(a);
@@ -91,12 +93,16 @@ fn cmdCrawl(gpa: std.mem.Allocator, args: *Args) !void {
             cfg.time_budget_s = args.int(u64, a);
         } else if (std.mem.eql(u8, a, "--timeout-s")) {
             cfg.timeout_s = args.int(u32, a);
+        } else if (std.mem.eql(u8, a, "--skip")) {
+            try skips.append(gpa, args.value(a));
         } else fatal("unknown flag {s}", .{a});
     }
     if (cfg.seeds_path.len == 0 or cfg.out_path.len == 0) fatal("crawl needs --seeds and --out", .{});
+    cfg.skip_paths = skips.items;
     var c = try crawler.Crawler.init(gpa, cfg);
     defer c.deinit();
     const n = try c.loadSeeds();
+    if (skips.items.len > 0) std.debug.print("resuming: {d} pages already crawled\n", .{try c.loadSkip()});
     std.debug.print("loaded {d} seed URLs; {d} workers, budget {d}s, max {d} pages\n", .{ n, cfg.workers, cfg.time_budget_s, cfg.max_pages });
     try c.run();
 }

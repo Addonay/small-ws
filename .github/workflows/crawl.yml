@@ -24,14 +24,34 @@ jobs:
             echo "$k=$(jq -r ".$k" crawl/request.json)" >> "$GITHUB_OUTPUT"
           done
       - name: Crawl
+        # Restarts the crawler if it dies (Zig 0.15.2's std.http has panicked
+        # on rare responses). Each attempt skips pages already fetched.
         run: |
           mkdir -p out
           python3 scripts/sample_seeds.py ${{ steps.req.outputs.sites }} ${{ steps.req.outputs.run }} > out/seeds.txt
-          ./zig-out/bin/sws crawl --seeds out/seeds.txt --blocklist seeds/blocklist.txt --out out/pages.jsonl \
-            --workers ${{ steps.req.outputs.workers }} --per-host ${{ steps.req.outputs.per_host }} \
-            --max-pages ${{ steps.req.outputs.max_pages }} --max-hosts ${{ steps.req.outputs.max_hosts }} \
-            --depth ${{ steps.req.outputs.depth }} --delay-ms ${{ steps.req.outputs.delay_ms }} \
-            --budget-s ${{ steps.req.outputs.budget_s }} 2>&1 | tee out/crawl.log
+          start=$(date +%s); attempt=0
+          while :; do
+            left=$(( ${{ steps.req.outputs.budget_s }} - ($(date +%s) - start) ))
+            have=$(cat out/pages-*.jsonl 2>/dev/null | wc -l)
+            want=$(( ${{ steps.req.outputs.max_pages }} - have ))
+            if [ "$left" -lt 120 ] || [ "$want" -le 0 ] || [ "$attempt" -ge 20 ]; then break; fi
+            skips=""; for f in out/pages-*.jsonl; do [ -s "$f" ] && skips="$skips --skip $f"; done
+            echo "attempt $attempt: ${left}s left, $have pages so far" | tee -a out/crawl.log
+            set +e
+            ./zig-out/bin/sws crawl --seeds out/seeds.txt --blocklist seeds/blocklist.txt --out out/pages-$attempt.jsonl $skips \
+              --workers ${{ steps.req.outputs.workers }} --per-host ${{ steps.req.outputs.per_host }} \
+              --max-pages $want --max-hosts ${{ steps.req.outputs.max_hosts }} \
+              --depth ${{ steps.req.outputs.depth }} --delay-ms ${{ steps.req.outputs.delay_ms }} \
+              --budget-s $left >> out/crawl.log 2>&1
+            status=$?
+            set -e
+            echo "attempt $attempt exited with $status" | tee -a out/crawl.log
+            grep -v '^ ' out/crawl.log | tail -3
+            [ "$status" -eq 0 ] && break
+            attempt=$((attempt + 1))
+          done
+          cat out/pages-*.jsonl > out/pages.jsonl
+          rm out/pages-*.jsonl
           wc -l out/pages.jsonl
       - name: Embed pages and export the query model
         if: steps.req.outputs.embed == 'true'

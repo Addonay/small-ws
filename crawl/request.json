@@ -1,6 +1,6 @@
 {
-  "run": 4,
-  "note": "main crawl, after fixing a body-drain panic and UTF-8 truncation",
+  "run": 5,
+  "note": "main crawl with automatic restarts",
   "sites": 9000,
   "per_host": 20,
   "max_pages": 120000,

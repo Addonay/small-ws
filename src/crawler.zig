@@ -42,6 +42,9 @@ pub const Config = struct {
     user_agent: []const u8 = "SmallWebBot/0.1 (+https://github.com/Addonay/small-ws)",
     robots_token: []const u8 = "SmallWebBot",
     max_outlinks: usize = 100,
+    /// Page files from earlier attempts: their URLs are not fetched again,
+    /// count toward their host's budget, and their links seed the frontier.
+    skip_paths: []const []const u8 = &.{},
 };
 
 pub const Stats = struct {
@@ -110,6 +113,9 @@ pub const Crawler = struct {
     out_buf: []u8,
     stop: std.atomic.Value(bool) = .init(false),
     start_ms: i64,
+    done: std.StringHashMapUnmanaged(void) = .{},
+    done_hosts: std.StringHashMapUnmanaged(u32) = .{},
+    done_arena: std.heap.ArenaAllocator,
     proxy_arena: std.heap.ArenaAllocator,
 
     pub fn init(gpa: Allocator, cfg: Config) !*Crawler {
@@ -126,6 +132,7 @@ pub const Crawler = struct {
             .out_writer = file.writer(out_buf),
             .start_ms = std.time.milliTimestamp(),
             .proxy_arena = std.heap.ArenaAllocator.init(gpa),
+            .done_arena = std.heap.ArenaAllocator.init(gpa),
         };
         for (c.workers, 0..) |*w, i| {
             w.* = .{
@@ -162,6 +169,9 @@ pub const Crawler = struct {
         c.out_file.close();
         c.gpa.free(c.out_buf);
         c.proxy_arena.deinit();
+        c.done.deinit(c.gpa);
+        c.done_hosts.deinit(c.gpa);
+        c.done_arena.deinit();
         c.gpa.destroy(c);
     }
 
@@ -234,6 +244,52 @@ pub const Crawler = struct {
             }
             c.route(canon, 0, looksLikeFeedUrl(canon));
             n += 1;
+        }
+        return n;
+    }
+
+    /// Loads earlier page files (see Config.skip_paths). Returns pages loaded.
+    pub fn loadSkip(c: *Crawler) !usize {
+        const Rec = struct {
+            url: []const u8,
+            final_url: ?[]const u8 = null,
+            host: []const u8 = "",
+            depth: u8 = 0,
+            outlinks: []const []const u8 = &.{},
+        };
+        const da = c.done_arena.allocator();
+        const buf = try c.gpa.alloc(u8, 32 << 20);
+        defer c.gpa.free(buf);
+        var scratch = std.heap.ArenaAllocator.init(c.gpa);
+        defer scratch.deinit();
+        var n: usize = 0;
+        for (c.cfg.skip_paths) |path| {
+            const f = std.fs.cwd().openFile(path, .{}) catch continue;
+            defer f.close();
+            var fr = f.reader(buf);
+            while (fr.interface.takeDelimiter('\n') catch null) |line| {
+                _ = scratch.reset(.retain_capacity);
+                const r = std.json.parseFromSliceLeaky(Rec, scratch.allocator(), line, .{ .ignore_unknown_fields = true }) catch continue;
+                n += 1;
+                try c.done.put(c.gpa, try da.dupe(u8, r.url), {});
+                if (r.final_url) |fu| try c.done.put(c.gpa, try da.dupe(u8, fu), {});
+                const gop = try c.done_hosts.getOrPut(c.gpa, url_mod.hostOf(r.url));
+                if (!gop.found_existing) {
+                    gop.key_ptr.* = try da.dupe(u8, url_mod.hostOf(r.url));
+                    gop.value_ptr.* = 0;
+                }
+                gop.value_ptr.* += 1;
+                for (r.outlinks) |l| {
+                    const lh = url_mod.hostOf(l);
+                    if (std.mem.eql(u8, lh, url_mod.hostOf(r.url))) {
+                        c.route(c.gpa.dupe(u8, l) catch continue, r.depth, false);
+                    } else if (r.depth + 1 <= c.cfg.max_new_host_depth) {
+                        const scheme_end = std.mem.indexOf(u8, l, "://") orelse continue;
+                        const home = std.fmt.allocPrint(c.gpa, "{s}/", .{l[0 .. scheme_end + 3 + lh.len]}) catch continue;
+                        c.route(home, r.depth + 1, false);
+                    }
+                }
+            }
         }
         return n;
     }
@@ -453,7 +509,17 @@ fn fetch(w: *Worker, arena: Allocator, target: []const u8, accept_feed: bool) !F
         .extra_headers = &.{.{ .name = "accept", .value = "text/html,application/xhtml+xml,application/rss+xml,application/atom+xml,application/xml;q=0.9,*/*;q=0.1" }},
         .redirect_behavior = .init(4),
     });
-    defer req.deinit();
+    // Request.deinit drains any unread body so the connection can be reused,
+    // and in Zig 0.15.2 that drain can hit an assertion (for example after
+    // receiveHead fails mid-redirect). Unless we read the whole body
+    // ourselves, mark the connection as closing, which skips the drain.
+    var body_consumed = false;
+    defer {
+        if (!body_consumed) {
+            if (req.connection) |c| c.closing = true;
+        }
+        req.deinit();
+    }
     if (req.connection) |conn| setTimeouts(conn.stream_reader.getStream().handle, cfg.timeout_s);
     _ = w.crawler.stats.requests.fetchAdd(1, .monotonic);
     try req.sendBodiless();
@@ -493,7 +559,7 @@ fn fetch(w: *Worker, arena: Allocator, target: []const u8, accept_feed: bool) !F
         conn.closing = true;
         return e;
     };
-    if (total == w.body_buf.len) conn.closing = true; // truncated: do not drain the rest
+    if (total < w.body_buf.len) body_consumed = true; // else truncated: close, do not drain
     _ = w.crawler.stats.bytes.fetchAdd(total, .monotonic);
     return .{ .status = status, .final_url = final_url, .content_type = ct, .body = w.body_buf[0..total] };
 }
@@ -527,6 +593,7 @@ fn drainInbox(w: *Worker) !void {
             };
             const ha = h.arena.allocator();
             h.name = try ha.dupe(u8, host_name);
+            h.pages = c.done_hosts.get(host_name) orelse 0;
             const scheme_end = std.mem.indexOf(u8, it.url, "://").?;
             h.origin = try std.fmt.allocPrint(ha, "{s}://{s}", .{ it.url[0..scheme_end], host_name });
             try w.hosts.put(c.gpa, h.name, h);
@@ -540,6 +607,7 @@ fn drainInbox(w: *Worker) !void {
 fn enqueue(w: *Worker, h: *Host, u: []const u8, depth: u8, is_feed: bool) !void {
     if (h.dead) return;
     if (h.seen.contains(u)) return;
+    if (w.crawler.done.contains(u)) return;
     const limit = capFor(&w.crawler.cfg, h);
     if (h.pages + @as(u32, @intCast(@min(h.pending(), std.math.maxInt(u32)))) >= limit * 3) return;
     if (!is_feed and skipUrl(u)) return;
