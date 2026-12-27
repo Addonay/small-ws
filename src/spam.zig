@@ -57,7 +57,7 @@ pub fn score(gpa: std.mem.Allocator, page: *const html.Page) !Report {
     var max_count: u32 = 0;
     while (t.next()) |term| {
         words += 1;
-        if (term.len < 3) continue;
+        if (term.len < 3 or std.ascii.isDigit(term[0])) continue; // dates and numbers repeat on every index page
         const gop = try counts.getOrPut(term);
         if (!gop.found_existing) {
             gop.key_ptr.* = try gpa.dupe(u8, term);
@@ -68,11 +68,12 @@ pub fn score(gpa: std.mem.Allocator, page: *const html.Page) !Report {
     }
     r.words = words;
     if (words < 50) mark(&r, .thin, 0);
-    if (words >= 300 and @as(f32, @floatFromInt(max_count)) / @as(f32, @floatFromInt(words)) > 0.08) mark(&r, .keyword_stuffing, 3);
+    if (words >= 300 and @as(f32, @floatFromInt(max_count)) / @as(f32, @floatFromInt(words)) > 0.10) mark(&r, .keyword_stuffing, 3);
 
     const text_len = @max(page.text.len, 1);
     const density = @as(f32, @floatFromInt(page.anchor_chars)) / @as(f32, @floatFromInt(text_len));
-    if (density > 0.5 and page.links.len > 40) mark(&r, .link_farm, 2);
+    // Home pages of blogs are lists of post links, so link density alone is weak evidence.
+    if (density > 0.6 and page.links.len > 80) mark(&r, .link_farm, 1);
 
     var hits: u32 = 0;
     for (spam_terms) |term| {

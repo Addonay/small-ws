@@ -501,7 +501,7 @@ fn drainInbox(w: *Worker) !void {
 fn enqueue(w: *Worker, h: *Host, u: []const u8, depth: u8, is_feed: bool) !void {
     if (h.dead) return;
     if (h.seen.contains(u)) return;
-    const limit = w.crawler.cfg.max_pages_per_host;
+    const limit = capFor(&w.crawler.cfg, h);
     if (h.pages + @as(u32, @intCast(@min(h.pending(), std.math.maxInt(u32)))) >= limit * 3) return;
     if (!is_feed and skipUrl(u)) return;
     const ha = h.arena.allocator();
@@ -516,6 +516,12 @@ fn enqueue(w: *Worker, h: *Host, u: []const u8, depth: u8, is_feed: bool) !void 
     }
 }
 
+/// Seed sites get the full page budget. Sites found through links get half,
+/// and are dropped if their first page looks commercial (see processUrl).
+fn capFor(cfg: *const Config, h: *const Host) u32 {
+    return if (h.depth == 0) cfg.max_pages_per_host else @max(2, cfg.max_pages_per_host / 2);
+}
+
 fn pickHost(w: *Worker, now: i64) ?*Host {
     const n = w.host_list.items.len;
     var i: usize = 0;
@@ -524,7 +530,7 @@ fn pickHost(w: *Worker, now: i64) ?*Host {
         const h = w.host_list.items[idx];
         if (h.dead or h.pending() == 0) continue;
         if (h.next_ok_ms > now) continue;
-        if (h.pages >= w.crawler.cfg.max_pages_per_host) continue;
+        if (h.pages >= capFor(&w.crawler.cfg, h)) continue;
         w.rr = idx + 1;
         return h;
     }
@@ -576,7 +582,7 @@ fn workerLoop(w: *Worker) !void {
             // Idle means: nothing queued anywhere we own and nothing in the inbox.
             var has_work = false;
             for (w.host_list.items) |hh| {
-                if (!hh.dead and hh.pending() > 0 and hh.pages < c.cfg.max_pages_per_host) {
+                if (!hh.dead and hh.pending() > 0 and hh.pages < capFor(&c.cfg, hh)) {
                     has_work = true;
                     break;
                 }
@@ -663,7 +669,10 @@ fn processUrl(w: *Worker, h: *Host, item: QueuedUrl, arena: Allocator) !void {
     // Outlinks: resolve against <base href> when present.
     const base = if (page.base_href.len > 0) (url_mod.resolve(arena, final, page.base_href) catch final) else final;
     var outlinks: std.ArrayList([]const u8) = .empty;
-    if (!page.nofollow) {
+    // A site reached through a link whose first page is flagged is not small web: stop there.
+    const reject_site = h.depth > 0 and h.pages == 1 and spam.isSpam(report);
+    if (reject_site) retire(w, h);
+    if (!page.nofollow and !reject_site) {
         for (page.links) |l| {
             if (l.nofollow) continue;
             const abs = url_mod.resolve(c.gpa, base, l.href) catch continue;
