@@ -66,19 +66,20 @@ pub fn cmd(gpa: Allocator, args: *main.Args) !void {
     var pages: std.ArrayList([]const u8) = .empty;
     defer pages.deinit(gpa);
     var out: ?[]const u8 = null;
-    var emb_dir: ?[]const u8 = null;
+    var emb_dirs: std.ArrayList([]const u8) = .empty;
+    defer emb_dirs.deinit(gpa);
     while (args.next()) |a| {
         if (std.mem.eql(u8, a, "--pages")) {
             try pages.append(gpa, args.value(a));
         } else if (std.mem.eql(u8, a, "--out")) {
             out = args.value(a);
         } else if (std.mem.eql(u8, a, "--emb")) {
-            emb_dir = args.value(a);
+            try emb_dirs.append(gpa, args.value(a));
         } else main.fatal("unknown flag {s}", .{a});
     }
     if (pages.items.len == 0 or out == null) main.fatal("index needs --pages and --out", .{});
     const t0 = std.time.milliTimestamp();
-    const stats = try build(gpa, pages.items, out.?, emb_dir);
+    const stats = try build(gpa, pages.items, out.?, emb_dirs.items);
     std.debug.print(
         \\read {d} pages: kept {d}
         \\  dropped: noindex {d}, thin {d}, spam {d}, spam-host pages {d} ({d} hosts), duplicate url {d}, near-duplicate {d}, bad json {d}
@@ -92,7 +93,7 @@ fn parseHex(s: []const u8) u64 {
     return std.fmt.parseInt(u64, s, 16) catch 0;
 }
 
-pub fn build(gpa: Allocator, page_paths: []const []const u8, out_path: []const u8, emb_dir: ?[]const u8) !Stats {
+pub fn build(gpa: Allocator, page_paths: []const []const u8, out_path: []const u8, emb_dirs: []const []const u8) !Stats {
     var stats: Stats = .{};
     var store = std.heap.ArenaAllocator.init(gpa);
     defer store.deinit();
@@ -225,11 +226,11 @@ pub fn build(gpa: Allocator, page_paths: []const []const u8, out_path: []const u
         try final.append(gpa, dd);
     }
     stats.kept = final.items.len;
-    stats.with_embedding = try write(gpa, final.items, out_path, emb_dir);
+    stats.with_embedding = try write(gpa, final.items, out_path, emb_dirs);
     return stats;
 }
 
-fn write(gpa: Allocator, docs: []const Doc, out_path: []const u8, emb_dir: ?[]const u8) !usize {
+fn write(gpa: Allocator, docs: []const Doc, out_path: []const u8, emb_dirs: []const []const u8) !usize {
     const n_docs: u32 = @intCast(docs.len);
 
     // 1. Postings in memory.
@@ -427,8 +428,8 @@ fn write(gpa: Allocator, docs: []const Doc, out_path: []const u8, emb_dir: ?[]co
 
     // Embeddings, aligned to doc ids by URL.
     var with_emb: usize = 0;
-    if (emb_dir) |dir| {
-        with_emb = try writeEmbeddings(gpa, w, &pos, docs, dir, &hdr);
+    if (emb_dirs.len > 0) {
+        with_emb = try writeEmbeddings(gpa, w, &pos, docs, emb_dirs, &hdr);
     }
     hdr.file_size = pos;
     try w.flush();
@@ -443,31 +444,41 @@ fn utf8Prefix(s: []const u8, max: usize) usize {
     return end;
 }
 
-fn writeEmbeddings(gpa: Allocator, w: *std.Io.Writer, pos: *u64, docs: []const Doc, dir: []const u8, hdr: *fmt.Header) !usize {
+fn writeEmbeddings(gpa: Allocator, w: *std.Io.Writer, pos: *u64, docs: []const Doc, dirs: []const []const u8, hdr: *fmt.Header) !usize {
     const dim = 384;
-    var d = try std.fs.cwd().openDir(dir, .{});
-    defer d.close();
-    const urls_data = try d.readFileAlloc(gpa, "emb_urls.txt", 1 << 30);
-    defer gpa.free(urls_data);
-    const emb_data = try d.readFileAlloc(gpa, "emb.f16", 4 << 30);
-    defer gpa.free(emb_data);
-    var rows: std.StringHashMapUnmanaged(u32) = .{};
+    const Row = struct { data: []const u8 };
+    var rows: std.StringHashMapUnmanaged(Row) = .{};
     defer rows.deinit(gpa);
-    var it = std.mem.splitScalar(u8, urls_data, '\n');
-    var r: u32 = 0;
-    while (it.next()) |u| {
-        if (u.len == 0) continue;
-        try rows.put(gpa, u, r);
-        r += 1;
+    var blobs: std.ArrayList([]u8) = .empty;
+    defer {
+        for (blobs.items) |b| gpa.free(b);
+        blobs.deinit(gpa);
     }
-    if (emb_data.len != @as(usize, r) * dim * 2) return error.EmbeddingSizeMismatch;
+    for (dirs) |dir_path| {
+        var d = try std.fs.cwd().openDir(dir_path, .{});
+        defer d.close();
+        const urls_data = try d.readFileAlloc(gpa, "emb_urls.txt", 1 << 30);
+        try blobs.append(gpa, urls_data);
+        const emb_data = try d.readFileAlloc(gpa, "emb.f16", 4 << 30);
+        try blobs.append(gpa, emb_data);
+        var it = std.mem.splitScalar(u8, urls_data, '\n');
+        var r: usize = 0;
+        while (it.next()) |u| {
+            if (u.len == 0) continue;
+            if ((r + 1) * dim * 2 > emb_data.len) return error.EmbeddingSizeMismatch;
+            const gop = try rows.getOrPut(gpa, u);
+            if (!gop.found_existing) gop.value_ptr.* = .{ .data = emb_data[r * dim * 2 ..][0 .. dim * 2] };
+            r += 1;
+        }
+        if (emb_data.len != r * dim * 2) return error.EmbeddingSizeMismatch;
+    }
     hdr.emb_dim = dim;
     hdr.embeddings = pos.*;
     const zero: [dim * 2]u8 = @splat(0);
     var n: usize = 0;
     for (docs) |doc| {
         if (rows.get(doc.url)) |row| {
-            try w.writeAll(emb_data[@as(usize, row) * dim * 2 ..][0 .. dim * 2]);
+            try w.writeAll(row.data);
             n += 1;
         } else try w.writeAll(&zero);
         pos.* += dim * 2;
