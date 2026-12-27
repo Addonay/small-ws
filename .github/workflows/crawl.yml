@@ -68,7 +68,7 @@ jobs:
           import json, collections
           n = spam = words = 0; hosts = collections.Counter()
           for line in open('pages.jsonl'):
-              p = json.loads(line); n += 1; hosts[p['host']] += 1; words += p['words']; spam += p['spam'] >= 4
+              p = json.loads(line); n += 1; hosts[p['host']] += 1; words += p['words']; spam += p['spam'] >= (7 if p['depth'] == 0 else 4)
           json.dump({'pages': n, 'hosts': len(hosts), 'spam_flagged': spam, 'words': words}, open('stats.json', 'w'), indent=1)
           "
           cat stats.json

@@ -27,6 +27,7 @@ pub const Page = struct {
     // Spam signals
     n_scripts: u32 = 0,
     n_ad_scripts: u32 = 0,
+    n_tracker_scripts: u32 = 0,
     n_iframes: u32 = 0,
     n_affiliate_links: u32 = 0,
     anchor_chars: u32 = 0,
@@ -42,11 +43,20 @@ const skip_text_tags = [_][]const u8{ "nav", "header", "footer", "aside", "noscr
 const raw_text_tags = [_][]const u8{ "script", "style", "textarea", "xmp", "iframe", "noframes" };
 const block_tags = [_][]const u8{ "p", "div", "br", "li", "ul", "ol", "h1", "h2", "h3", "h4", "h5", "h6", "tr", "td", "th", "table", "section", "article", "main", "blockquote", "pre", "hr", "dd", "dt", "dl", "figure", "figcaption", "title" };
 
-/// Script hosts that serve ads or cross-site tracking. Small-web sites almost
-/// never load these; content farms almost always do.
-const ad_hosts = [_][]const u8{ "doubleclick.net", "googlesyndication.com", "googletagservices.com", "adservice.google", "amazon-adsystem.com", "taboola.com", "outbrain.com", "criteo.", "adnxs.com", "pubmatic.com", "rubiconproject.com", "media.net", "ezoic", "mediavine", "adthrive", "moatads.com", "scorecardresearch.com", "quantserve.com", "hotjar.com", "facebook.net", "connect.facebook", "zemanta", "revcontent", "mgid.com", "propellerads", "popads", "adsterra", "sharethrough", "teads.tv", "33across", "openx.net", "yieldmo", "sovrn", "infolinks", "carbonads" };
+/// Script hosts of ad networks. Small-web sites almost never load these;
+/// content farms almost always do.
+const ad_hosts = [_][]const u8{ "doubleclick.net", "googlesyndication.com", "googletagservices.com", "adservice.google", "amazon-adsystem.com", "taboola.com", "outbrain.com", "criteo.", "adnxs.com", "pubmatic.com", "rubiconproject.com", "media.net", "ezoic", "mediavine", "adthrive", "zemanta", "revcontent", "mgid.com", "propellerads", "popads", "adsterra", "sharethrough", "teads.tv", "33across", "openx.net", "yieldmo", "sovrn", "infolinks", "adsbygoogle", "raptive", "freestar", "setupad" };
 
-const affiliate_markers = [_][]const u8{ "amzn.to/", "tag=", "shareasale.com", "awin1.com", "clickbank", "impact.com/", "partnerize", "rakuten", "linksynergy", "go.skimresources", "redirect.viglink", "anrdoezrs", "jdoqocy", "tkqlhce", "dpbolvw", "affiliate", "aff_id=", "affid=" };
+/// Cross-site trackers: weaker evidence, plenty of personal sites embed one.
+const tracker_hosts = [_][]const u8{ "facebook.net", "connect.facebook", "hotjar.com", "quantserve.com", "scorecardresearch.com", "moatads.com", "clarity.ms", "tiktok.com/i18n/pixel", "snap.licdn.com", "ads-twitter.com" };
+
+const affiliate_markers = [_][]const u8{ "amzn.to/", "shareasale.com", "awin1.com", "clickbank.net", "partnerize", "linksynergy", "go.skimresources", "redirect.viglink", "anrdoezrs", "jdoqocy", "tkqlhce", "dpbolvw", "aff_id=", "affid=", "?aff=", "&aff=" };
+
+fn isAffiliate(href: []const u8) bool {
+    if (containsAnyIgnoreCase(href, &affiliate_markers)) return true;
+    // Amazon associate links: an amazon host with a tag= parameter.
+    return std.ascii.indexOfIgnoreCase(href, "amazon.") != null and std.ascii.indexOfIgnoreCase(href, "tag=") != null;
+}
 
 fn inList(name: []const u8, list: []const []const u8) bool {
     for (list) |t| if (std.ascii.eqlIgnoreCase(name, t)) return true;
@@ -270,7 +280,7 @@ pub fn parse(arena: Allocator, html: []const u8, opts: Options) !Page {
             if (std.ascii.eqlIgnoreCase(name, "script")) {
                 page.n_scripts += 1;
                 if (tag.attr("src")) |src| {
-                    if (containsAnyIgnoreCase(src, &ad_hosts)) page.n_ad_scripts += 1;
+                    if (containsAnyIgnoreCase(src, &ad_hosts)) page.n_ad_scripts += 1 else if (containsAnyIgnoreCase(src, &tracker_hosts)) page.n_tracker_scripts += 1;
                 }
             }
             if (std.ascii.eqlIgnoreCase(name, "iframe")) {
@@ -285,7 +295,8 @@ pub fn parse(arena: Allocator, html: []const u8, opts: Options) !Page {
             const close = std.fmt.bufPrint(&close_buf, "</{s}", .{name}) catch continue;
             const e = std.ascii.indexOfIgnoreCasePos(html, i, close) orelse html.len;
             if (std.ascii.eqlIgnoreCase(name, "script") and tag.attr("src") == null) {
-                if (containsAnyIgnoreCase(html[i..e], &ad_hosts)) page.n_ad_scripts += 1;
+                const body = html[i..e];
+                if (containsAnyIgnoreCase(body, &ad_hosts)) page.n_ad_scripts += 1 else if (containsAnyIgnoreCase(body, &tracker_hosts)) page.n_tracker_scripts += 1;
             }
             const gt = std.mem.indexOfScalarPos(u8, html, e, '>') orelse html.len;
             i = @min(html.len, gt + 1);
@@ -334,7 +345,7 @@ pub fn parse(arena: Allocator, html: []const u8, opts: Options) !Page {
         } else if (std.ascii.eqlIgnoreCase(name, "a")) {
             in_anchor = !self_closing;
             if (tag.attr("href")) |h| {
-                if (containsAnyIgnoreCase(h, &affiliate_markers)) page.n_affiliate_links += 1;
+                if (isAffiliate(h)) page.n_affiliate_links += 1;
                 if (links.items.len < opts.max_links) {
                     const rel = tag.attr("rel") orelse "";
                     const nofollow = std.ascii.indexOfIgnoreCase(rel, "nofollow") != null or

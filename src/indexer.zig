@@ -145,7 +145,7 @@ pub fn build(gpa: Allocator, page_paths: []const []const u8, out_path: []const u
                 hc.value_ptr.* = .{ 0, 0 };
             }
             hc.value_ptr.*[0] += 1;
-            if (p.spam >= spam.threshold) hc.value_ptr.*[1] += 1;
+            if (spam.isSpamAtDepth(p.spam, p.depth)) hc.value_ptr.*[1] += 1;
 
             if (p.noindex) {
                 stats.noindex += 1;
@@ -170,7 +170,7 @@ pub fn build(gpa: Allocator, page_paths: []const []const u8, out_path: []const u
                 .text = try sa.dupe(u8, p.text),
                 .simhash = parseHex(p.simhash),
                 .depth = p.depth,
-                .spam_flag = p.spam >= spam.threshold,
+                .spam_flag = spam.isSpamAtDepth(p.spam, p.depth),
             });
         }
     }

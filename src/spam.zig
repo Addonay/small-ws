@@ -8,7 +8,11 @@ const std = @import("std");
 const html = @import("html.zig");
 const tokenizer = @import("tokenizer.zig");
 
+/// Pages scoring at least this are flagged.
 pub const threshold: u32 = 4;
+/// Seed sites were reviewed by people for Kagi's list, so their pages need
+/// stronger evidence before they are dropped.
+pub const seed_threshold: u32 = 7;
 
 pub const Report = struct {
     score: u32,
@@ -24,6 +28,7 @@ pub const Reason = enum(u5) {
     spam_terms,
     iframes,
     thin,
+    trackers,
 };
 
 const spam_terms = [_][]const u8{
@@ -44,6 +49,7 @@ pub fn score(gpa: std.mem.Allocator, page: *const html.Page) !Report {
     if (page.n_ad_scripts > 0) mark(&r, .ad_scripts, @min(6, 3 * page.n_ad_scripts));
     if (page.n_affiliate_links >= 10) mark(&r, .affiliate, 4) else if (page.n_affiliate_links >= 3) mark(&r, .affiliate, 2);
     if (page.n_iframes > 3) mark(&r, .iframes, 1);
+    if (page.n_tracker_scripts >= 2) mark(&r, .trackers, 1);
 
     // Word statistics.
     var counts = std.StringHashMap(u32).init(gpa);
@@ -86,6 +92,11 @@ pub fn score(gpa: std.mem.Allocator, page: *const html.Page) !Report {
 
 pub fn isSpam(r: Report) bool {
     return r.score >= threshold;
+}
+
+/// The flag used by the indexer, which knows whether the page came from a seed site.
+pub fn isSpamAtDepth(score_value: u32, depth: u8) bool {
+    return score_value >= (if (depth == 0) seed_threshold else threshold);
 }
 
 pub fn isThin(r: Report) bool {

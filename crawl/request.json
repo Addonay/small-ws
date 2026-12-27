@@ -1,6 +1,6 @@
 {
-  "run": 5,
-  "note": "main crawl with automatic restarts",
+  "run": 6,
+  "note": "main crawl with automatic restarts and revised spam signals",
   "sites": 9000,
   "per_host": 20,
   "max_pages": 120000,
