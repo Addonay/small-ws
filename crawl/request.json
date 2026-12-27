@@ -1,6 +1,6 @@
 {
-  "run": 1,
-  "note": "smoke test",
+  "run": 2,
+  "note": "smoke test after disabling gzip",
   "sites": 150,
   "per_host": 5,
   "max_pages": 2000,
@@ -10,5 +10,5 @@
   "delay_ms": 2000,
   "budget_s": 300,
   "embed": true,
-  "export_model": true
+  "export_model": false
 }

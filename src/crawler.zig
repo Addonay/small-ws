@@ -96,7 +96,6 @@ const Worker = struct {
     idle: std.atomic.Value(bool) = .init(false),
     client: std.http.Client,
     body_buf: []u8,
-    decompress_buf: []u8,
 };
 
 pub const Crawler = struct {
@@ -134,7 +133,6 @@ pub const Crawler = struct {
                 .crawler = c,
                 .client = .{ .allocator = gpa },
                 .body_buf = try gpa.alloc(u8, cfg.max_body),
-                .decompress_buf = try gpa.alloc(u8, std.compress.flate.max_window_len),
             };
             // Honour HTTPS_PROXY / HTTP_PROXY when set (e.g. sandboxed CI).
             w.client.initDefaultProxies(c.proxy_arena.allocator()) catch {};
@@ -156,7 +154,6 @@ pub const Crawler = struct {
             for (w.inbox.items) |it| c.gpa.free(it.url);
             w.inbox.deinit(c.gpa);
             c.gpa.free(w.body_buf);
-            c.gpa.free(w.decompress_buf);
         }
         var kit = c.blocklist.keyIterator();
         while (kit.next()) |k| c.gpa.free(k.*);
@@ -424,7 +421,9 @@ fn fetch(w: *Worker, arena: Allocator, target: []const u8, accept_feed: bool) !F
     const cfg = &w.crawler.cfg;
     const uri = try std.Uri.parse(target);
     var req = try w.client.request(.GET, uri, .{
-        .headers = .{ .user_agent = .{ .override = cfg.user_agent } },
+        // Ask for uncompressed bodies: Zig 0.15.2's flate decompressor can
+        // panic on some gzip streams when read through the HTTP body reader.
+        .headers = .{ .user_agent = .{ .override = cfg.user_agent }, .accept_encoding = .{ .override = "identity" } },
         .extra_headers = &.{.{ .name = "accept", .value = "text/html,application/xhtml+xml,application/rss+xml,application/atom+xml,application/xml;q=0.9,*/*;q=0.1" }},
         .redirect_behavior = .init(4),
     });
@@ -446,9 +445,12 @@ fn fetch(w: *Worker, arena: Allocator, target: []const u8, accept_feed: bool) !F
     if (!(is_html or (accept_feed and (is_xml or is_text)))) {
         return .{ .status = 0, .final_url = final_url, .content_type = ct, .body = "" };
     }
+    if (response.head.content_encoding != .identity) {
+        // Sent compressed although we asked for identity: skip rather than risk it.
+        return .{ .status = 0, .final_url = final_url, .content_type = ct, .body = "" };
+    }
     var transfer_buf: [64]u8 = undefined;
-    var decompress: std.http.Decompress = undefined;
-    const reader = response.readerDecompressing(&transfer_buf, &decompress, w.decompress_buf);
+    const reader = response.reader(&transfer_buf);
     // readSliceShort fills the buffer or stops at end of stream; calling it
     // again after the end would read a finished body, so call it once.
     // Bodies longer than max_body are truncated.
