@@ -1,0 +1,100 @@
+{"qid": "1", "query": "writing a compiler", "description": "Posts about building a compiler or interpreter: parsing, code generation, type checking, or a write-up of making one."}
+{"qid": "2", "query": "rust borrow checker", "description": "Explanations of Rust's borrow checker or lifetimes, or experiences fighting or understanding it."}
+{"qid": "3", "query": "zig comptime", "description": "Posts about Zig's compile-time execution (comptime) or generics in Zig."}
+{"qid": "4", "query": "emacs configuration", "description": "Posts about configuring Emacs: init files, packages, org-mode setup, personal Emacs setups."}
+{"qid": "5", "query": "neovim lua config", "description": "Posts about configuring Neovim, especially with Lua, plugins or migrating from Vim."}
+{"qid": "6", "query": "git rebase workflow", "description": "Posts explaining git rebase, interactive rebase, or a personal git branching workflow."}
+{"qid": "7", "query": "sqlite in production", "description": "Posts about using SQLite for real applications or servers, its performance or limits."}
+{"qid": "8", "query": "postgres performance tuning", "description": "Posts about making PostgreSQL faster: indexes, query plans, configuration, vacuum."}
+{"qid": "9", "query": "static site generator", "description": "Posts about building or choosing a static site generator (Hugo, Jekyll, Eleventy, own tool) for a site."}
+{"qid": "10", "query": "htmx", "description": "Posts about using htmx or hypermedia-driven web apps."}
+{"qid": "11", "query": "css grid layout", "description": "Posts teaching or discussing CSS grid or modern CSS layout techniques."}
+{"qid": "12", "query": "web accessibility", "description": "Posts about making websites accessible: screen readers, ARIA, contrast, keyboard navigation."}
+{"qid": "13", "query": "type inference", "description": "Posts about how type inference works (Hindley-Milner, bidirectional typing) or type systems."}
+{"qid": "14", "query": "garbage collector implementation", "description": "Posts about implementing or explaining garbage collection algorithms."}
+{"qid": "15", "query": "memory allocator", "description": "Posts about memory allocators: malloc implementations, arenas, custom allocators."}
+{"qid": "16", "query": "lisp interpreter", "description": "Posts about Lisp, Scheme or writing a Lisp interpreter."}
+{"qid": "17", "query": "haskell monads", "description": "Posts explaining monads or functional programming concepts in Haskell."}
+{"qid": "18", "query": "ocaml", "description": "Posts about programming in OCaml."}
+{"qid": "19", "query": "elixir phoenix", "description": "Posts about Elixir, Erlang/OTP or the Phoenix framework."}
+{"qid": "20", "query": "python packaging", "description": "Posts about Python packaging, dependency management, pip, poetry, uv or virtual environments."}
+{"qid": "21", "query": "unit testing advice", "description": "Posts with opinions or advice on writing tests, test design, TDD."}
+{"qid": "22", "query": "code review", "description": "Posts about doing or receiving code reviews, review culture or practices."}
+{"qid": "23", "query": "software estimation", "description": "Posts about estimating software projects, deadlines or planning."}
+{"qid": "24", "query": "technical debt", "description": "Posts about technical debt, legacy code, refactoring decisions."}
+{"qid": "25", "query": "distributed systems consensus", "description": "Posts about consensus algorithms (Raft, Paxos) or distributed systems fundamentals."}
+{"qid": "26", "query": "database index b-tree", "description": "Posts explaining database indexes, B-trees or LSM trees."}
+{"qid": "27", "query": "regular expressions", "description": "Posts about regular expressions: how they work, regex engines, using them well."}
+{"qid": "28", "query": "unicode text encoding", "description": "Posts about Unicode, UTF-8, character encodings or text handling bugs."}
+{"qid": "29", "query": "webassembly", "description": "Posts about WebAssembly: compiling to it, running it, using it outside browsers."}
+{"qid": "30", "query": "game development engine", "description": "Posts about making games or building a game engine."}
+{"qid": "31", "query": "procedural generation", "description": "Posts about procedural generation of terrain, levels, art or text."}
+{"qid": "32", "query": "ray tracing", "description": "Posts about ray tracing or writing a renderer."}
+{"qid": "33", "query": "shader programming", "description": "Posts about writing shaders, GLSL, GPU graphics programming."}
+{"qid": "34", "query": "linux kernel", "description": "Posts about the Linux kernel: internals, development, modules, debugging."}
+{"qid": "35", "query": "self-hosting email", "description": "Posts about running your own mail server or self-hosting email."}
+{"qid": "36", "query": "home server setup", "description": "Posts describing a home server or homelab setup: hardware, services, configuration."}
+{"qid": "37", "query": "raspberry pi project", "description": "Posts about projects built with a Raspberry Pi."}
+{"qid": "38", "query": "nixos", "description": "Posts about NixOS or the Nix package manager."}
+{"qid": "39", "query": "backup strategy", "description": "Posts about how someone backs up their data: tools, 3-2-1, restic, borg."}
+{"qid": "40", "query": "password manager", "description": "Posts about choosing or using password managers or password security habits."}
+{"qid": "41", "query": "privacy tracking online", "description": "Posts about online privacy, tracking, ad blockers or reducing surveillance."}
+{"qid": "42", "query": "vpn wireguard", "description": "Posts about setting up WireGuard or VPNs."}
+{"qid": "43", "query": "dns explained", "description": "Posts explaining how DNS works or about running DNS servers."}
+{"qid": "44", "query": "tls certificates", "description": "Posts about TLS/SSL certificates, HTTPS, Let's Encrypt or PKI."}
+{"qid": "45", "query": "mechanical keyboard", "description": "Posts about mechanical keyboards: building, switches, layouts, keycaps."}
+{"qid": "46", "query": "ergonomic split keyboard", "description": "Posts about split or ergonomic keyboards and typing comfort."}
+{"qid": "47", "query": "e-ink reader", "description": "Posts about e-readers or e-ink devices (Kindle, Kobo, reMarkable)."}
+{"qid": "48", "query": "linux on laptop", "description": "Posts about running Linux on a laptop: hardware support, battery, setup experiences."}
+{"qid": "49", "query": "thinkpad", "description": "Posts about ThinkPad laptops: reviews, repairs, upgrades, using old models."}
+{"qid": "50", "query": "film photography", "description": "Posts about shooting film: cameras, developing, scanning."}
+{"qid": "51", "query": "photography tips composition", "description": "Posts about improving photographs, composition, camera settings."}
+{"qid": "52", "query": "indieweb", "description": "Posts about the IndieWeb, owning your website, webmentions or the small web movement."}
+{"qid": "53", "query": "rss reader", "description": "Posts about RSS feeds or feed readers, how people follow sites."}
+{"qid": "54", "query": "personal website redesign", "description": "Posts where someone describes redesigning or rebuilding their personal website."}
+{"qid": "55", "query": "mastodon fediverse", "description": "Posts about Mastodon, the fediverse or ActivityPub."}
+{"qid": "56", "query": "ai coding assistants", "description": "Posts about using AI or LLM tools for programming, with experiences or opinions."}
+{"qid": "57", "query": "large language models", "description": "Posts discussing large language models: how they work, uses, limits, opinions."}
+{"qid": "58", "query": "machine learning basics", "description": "Posts teaching machine learning concepts or neural networks from basics."}
+{"qid": "59", "query": "sourdough starter", "description": "Posts about making sourdough bread or maintaining a starter."}
+{"qid": "60", "query": "coffee brewing", "description": "Posts about brewing coffee: espresso, pour-over, grinders, beans."}
+{"qid": "61", "query": "fermentation kimchi", "description": "Posts about fermenting food: kimchi, sauerkraut, kombucha, pickles."}
+{"qid": "62", "query": "vegetarian recipes", "description": "Posts sharing vegetarian or vegan recipes or cooking without meat."}
+{"qid": "63", "query": "baking bread", "description": "Posts about baking bread in general: recipes, techniques, flour."}
+{"qid": "64", "query": "tea", "description": "Posts about drinking or brewing tea, tea varieties."}
+{"qid": "65", "query": "vegetable garden", "description": "Posts about growing vegetables at home, allotments, garden planning."}
+{"qid": "66", "query": "houseplants", "description": "Posts about caring for houseplants."}
+{"qid": "67", "query": "beekeeping", "description": "Posts about keeping bees."}
+{"qid": "68", "query": "woodworking", "description": "Posts about woodworking projects, tools or techniques."}
+{"qid": "69", "query": "knitting", "description": "Posts about knitting or crochet projects and patterns."}
+{"qid": "70", "query": "bicycle maintenance", "description": "Posts about fixing or maintaining bicycles."}
+{"qid": "71", "query": "cycling touring", "description": "Posts about bike touring, long rides or cycling trips."}
+{"qid": "72", "query": "hiking trail", "description": "Posts describing hikes, trails or walking routes."}
+{"qid": "73", "query": "running marathon training", "description": "Posts about running training, marathons or races."}
+{"qid": "74", "query": "bird watching", "description": "Posts about birdwatching or birds seen."}
+{"qid": "75", "query": "astronomy telescope", "description": "Posts about amateur astronomy, telescopes or observing the night sky."}
+{"qid": "76", "query": "travel japan", "description": "Posts about travelling in Japan."}
+{"qid": "77", "query": "living abroad", "description": "Posts about moving to or living in another country."}
+{"qid": "78", "query": "book recommendations", "description": "Posts recommending books or lists of favourite books."}
+{"qid": "79", "query": "science fiction novels", "description": "Posts reviewing or discussing science fiction books."}
+{"qid": "80", "query": "reading habits", "description": "Posts about how someone reads: reading goals, note-taking on books, reading more."}
+{"qid": "81", "query": "writing habit", "description": "Posts about building a writing practice or writing regularly."}
+{"qid": "82", "query": "note taking system", "description": "Posts about personal note-taking systems: zettelkasten, Obsidian, org-roam, notebooks."}
+{"qid": "83", "query": "productivity system", "description": "Posts about personal productivity methods: GTD, todo lists, planning."}
+{"qid": "84", "query": "burnout", "description": "Posts about experiencing or recovering from burnout."}
+{"qid": "85", "query": "remote work", "description": "Posts about working remotely, its benefits, problems or setup."}
+{"qid": "86", "query": "learning japanese", "description": "Posts about learning Japanese."}
+{"qid": "87", "query": "language learning", "description": "Posts about learning foreign languages, methods, apps, progress."}
+{"qid": "88", "query": "chess", "description": "Posts about playing or studying chess."}
+{"qid": "89", "query": "board games", "description": "Posts about board games: reviews, favourites, design."}
+{"qid": "90", "query": "tabletop rpg", "description": "Posts about tabletop role-playing games such as D&D, running campaigns."}
+{"qid": "91", "query": "music production", "description": "Posts about making music: DAWs, synths, recording."}
+{"qid": "92", "query": "synthesizer", "description": "Posts about synthesizers, modular synths or sound design."}
+{"qid": "93", "query": "history of computing", "description": "Posts about computing history: old machines, pioneers, early software."}
+{"qid": "94", "query": "retro computing", "description": "Posts about using or restoring old computers or consoles."}
+{"qid": "95", "query": "mathematics proof", "description": "Posts explaining a mathematical proof or idea."}
+{"qid": "96", "query": "probability statistics", "description": "Posts explaining probability or statistics concepts."}
+{"qid": "97", "query": "climate change", "description": "Posts discussing climate change, its effects or responses."}
+{"qid": "98", "query": "urbanism cities", "description": "Posts about cities, urban planning, transit or walkability."}
+{"qid": "99", "query": "minimalism", "description": "Posts about minimalism, owning fewer things or simple living."}
+{"qid": "100", "query": "open source maintainer", "description": "Posts about maintaining open source projects: funding, burnout, community."}
