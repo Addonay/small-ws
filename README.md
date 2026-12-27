@@ -7,7 +7,7 @@ beyond the standard library. Python is used only to measure ranking quality.
 
 ![demo](docs/demo.gif)
 
-**Status:** working end to end on a crawl of 120,054 pages from 11,805 personal sites; not deployed yet.
+**Status:** working end to end on a crawl of 120,054 pages from 11,805 personal sites. Not hosted anywhere yet: run it locally with the steps below, or use the Dockerfile on any Linux machine with about 1 GB of RAM.
 
 ## What it does
 
