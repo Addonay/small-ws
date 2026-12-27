@@ -344,6 +344,39 @@ pub const Engine = struct {
     idx: Index,
     encoder: ?*@import("bert.zig").Encoder = null,
 
+    /// Dense retrieval baseline: cosine similarity against every page
+    /// embedding, no lexical matching at all.
+    pub fn dense(e: *Engine, gpa: Allocator, q: []const u8, k: usize, p: Params) ![]Hit {
+        const enc = e.encoder orelse return error.NoEncoder;
+        const qemb = try enc.embed(gpa, q);
+        defer gpa.free(qemb);
+        var heap = std.PriorityQueue(Hit, void, struct {
+            fn cmp(_: void, a: Hit, b: Hit) std.math.Order {
+                return std.math.order(a.score, b.score);
+            }
+        }.cmp).init(gpa, {});
+        defer heap.deinit();
+        const want = k * 4;
+        var d: u32 = 0;
+        while (d < e.idx.nDocs()) : (d += 1) {
+            const emb = e.idx.embedding(d) orelse continue;
+            const c = dotF16(qemb, emb);
+            const h: Hit = .{ .doc = d, .score = c, .bm25 = 0, .cosine = c };
+            if (heap.count() < want) {
+                try heap.add(h);
+            } else if (c > heap.peek().?.score) {
+                _ = heap.remove();
+                try heap.add(h);
+            }
+        }
+        const hits = try gpa.alloc(Hit, heap.count());
+        var i: usize = 0;
+        while (heap.removeOrNull()) |h| : (i += 1) hits[i] = h;
+        std.mem.sort(Hit, hits, {}, hitLess);
+        const n = try diversify(&e.idx, hits, p.max_per_host, gpa);
+        return gpa.realloc(hits, @min(n, k));
+    }
+
     /// Full pipeline: BM25 top `depth`, optional rerank, host diversity, top k.
     pub fn search(e: *Engine, gpa: Allocator, q: []const u8, k: usize, p: Params, use_rerank: bool) ![]Hit {
         const terms = try queryTerms(gpa, q);
@@ -366,6 +399,7 @@ const SearchOpts = struct {
     k: usize = 10,
     json: bool = false,
     rerank: bool = false,
+    dense: bool = false,
     model: ?[]const u8 = null,
     params: Params = .{},
     queries: ?[]const u8 = null,
@@ -384,6 +418,8 @@ fn parseOpts(args: *main.Args, query: *std.ArrayList(u8), gpa: Allocator) !Searc
             o.json = true;
         } else if (std.mem.eql(u8, a, "--rerank")) {
             o.rerank = true;
+        } else if (std.mem.eql(u8, a, "--dense")) {
+            o.dense = true;
         } else if (std.mem.eql(u8, a, "--model")) {
             o.model = args.value(a);
         } else if (std.mem.eql(u8, a, "--alpha")) {
@@ -415,8 +451,8 @@ fn parseOpts(args: *main.Args, query: *std.ArrayList(u8), gpa: Allocator) !Searc
 
 fn openEngine(gpa: Allocator, o: SearchOpts) !Engine {
     var e: Engine = .{ .idx = try Index.open(o.index) };
-    if (o.rerank) {
-        const dir = o.model orelse main.fatal("--rerank needs --model DIR", .{});
+    if (o.rerank or o.dense) {
+        const dir = o.model orelse main.fatal("--rerank and --dense need --model DIR", .{});
         e.encoder = try @import("bert.zig").Encoder.load(gpa, dir);
     }
     return e;
@@ -449,7 +485,7 @@ pub fn cmdSearch(gpa: Allocator, args: *main.Args) !void {
             if (l.len == 0 or l[0] == '#') continue;
             const tab = std.mem.indexOfScalar(u8, l, '\t') orelse continue;
             const qid = l[0..tab];
-            const hits = try engine.search(gpa, l[tab + 1 ..], o.k, o.params, o.rerank);
+            const hits = if (o.dense) try engine.dense(gpa, l[tab + 1 ..], o.k, o.params) else try engine.search(gpa, l[tab + 1 ..], o.k, o.params, o.rerank);
             defer gpa.free(hits);
             for (hits, 0..) |h, rank| {
                 try rw.print("{s}\tQ0\t{s}\t{d}\t{d:.6}\t{s}\n", .{ qid, engine.idx.doc(h.doc).url, rank + 1, h.score, o.tag });
@@ -464,7 +500,7 @@ pub fn cmdSearch(gpa: Allocator, args: *main.Args) !void {
 
     if (qbuf.items.len == 0) main.fatal("no query", .{});
     const t0 = std.time.nanoTimestamp();
-    const hits = try engine.search(gpa, qbuf.items, o.k, o.params, o.rerank);
+    const hits = if (o.dense) try engine.dense(gpa, qbuf.items, o.k, o.params) else try engine.search(gpa, qbuf.items, o.k, o.params, o.rerank);
     defer gpa.free(hits);
     const us = @divTrunc(std.time.nanoTimestamp() - t0, 1000);
     const terms = try queryTerms(gpa, qbuf.items);
