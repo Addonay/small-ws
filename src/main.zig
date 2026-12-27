@@ -14,6 +14,8 @@ const usage =
     \\  sws search --index index.sws [--k 10] [--json] QUERY...
     \\  sws serve  --index index.sws [--port 8080] [--web web/] [--model DIR --emb FILE]
     \\  sws stats  --index index.sws
+    \\  sws embed  --model DIR TEXT...
+    \\  search batch mode: --queries q.tsv --run out.trec [--rerank --model DIR]
     \\
 ;
 
@@ -53,6 +55,11 @@ pub fn main() !void {
     var args = Args{ .list = argv[2..] };
     const cmd = argv[1];
     if (std.mem.eql(u8, cmd, "crawl")) return cmdCrawl(gpa, &args);
+    if (std.mem.eql(u8, cmd, "index")) return @import("indexer.zig").cmd(gpa, &args);
+    if (std.mem.eql(u8, cmd, "search")) return @import("search.zig").cmdSearch(gpa, &args);
+    if (std.mem.eql(u8, cmd, "stats")) return @import("search.zig").cmdStats(gpa, &args);
+    if (std.mem.eql(u8, cmd, "serve")) return @import("server.zig").cmd(gpa, &args);
+    if (std.mem.eql(u8, cmd, "embed")) return @import("bert.zig").cmd(gpa, &args);
     std.debug.print("{s}", .{usage});
     std.process.exit(2);
 }

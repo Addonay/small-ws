@@ -8,4 +8,8 @@ test {
     _ = @import("varint.zig");
     _ = @import("spam.zig");
     _ = @import("crawler.zig");
+    _ = @import("search.zig");
+    _ = @import("server.zig");
+    _ = @import("indexer.zig");
+    _ = @import("bert.zig");
 }

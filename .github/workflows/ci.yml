@@ -16,3 +16,5 @@ jobs:
         run: zig build -Doptimize=ReleaseSafe
       - name: Crawler end-to-end test
         run: python3 tests/crawl_test.py zig-out/bin/sws
+      - name: Index and search test
+        run: python3 tests/search_test.py zig-out/bin/sws
