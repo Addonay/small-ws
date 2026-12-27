@@ -1,0 +1,73 @@
+# Runs a crawl when crawl/request.json changes on main. See crawl/README.md.
+name: crawl
+on:
+  push:
+    branches: [main]
+    paths: ["crawl/request.json"]
+permissions:
+  contents: write
+concurrency: crawl
+jobs:
+  crawl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Zig 0.15.2
+        run: pip install ziglang==0.15.2 && ln -s "$(python3 -c 'import ziglang,os;print(os.path.dirname(ziglang.__file__))')/zig" /usr/local/bin/zig
+      - name: Build
+        run: zig build -Doptimize=ReleaseSafe
+      - name: Read request
+        id: req
+        run: |
+          for k in run sites per_host max_pages max_hosts depth workers delay_ms budget_s embed export_model; do
+            echo "$k=$(jq -r ".$k" crawl/request.json)" >> "$GITHUB_OUTPUT"
+          done
+      - name: Crawl
+        run: |
+          mkdir -p out
+          python3 scripts/sample_seeds.py ${{ steps.req.outputs.sites }} ${{ steps.req.outputs.run }} > out/seeds.txt
+          ./zig-out/bin/sws crawl --seeds out/seeds.txt --blocklist seeds/blocklist.txt --out out/pages.jsonl \
+            --workers ${{ steps.req.outputs.workers }} --per-host ${{ steps.req.outputs.per_host }} \
+            --max-pages ${{ steps.req.outputs.max_pages }} --max-hosts ${{ steps.req.outputs.max_hosts }} \
+            --depth ${{ steps.req.outputs.depth }} --delay-ms ${{ steps.req.outputs.delay_ms }} \
+            --budget-s ${{ steps.req.outputs.budget_s }} 2>&1 | tee out/crawl.log
+          wc -l out/pages.jsonl
+      - name: Embed pages and export the query model
+        if: steps.req.outputs.embed == 'true'
+        run: |
+          pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet sentence-transformers
+          python3 scripts/embed_docs.py out/pages.jsonl --out out/emb
+          if [ "${{ steps.req.outputs.export_model }}" = "true" ]; then python3 scripts/export_model.py out/model; fi
+      - name: Encrypt and push
+        run: |
+          set -e
+          cd out
+          python3 -c "
+          import json, collections
+          n = spam = words = 0; hosts = collections.Counter()
+          for line in open('pages.jsonl'):
+              p = json.loads(line); n += 1; hosts[p['host']] += 1; words += p['words']; spam += p['spam'] >= 4
+          json.dump({'pages': n, 'hosts': len(hosts), 'spam_flagged': spam, 'words': words}, open('stats.json', 'w'), indent=1)
+          "
+          cat stats.json
+          openssl rand -out key.bin 32
+          tar czf - pages.jsonl seeds.txt $( [ -d emb ] && echo emb ) | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass file:key.bin -out data.tgz.enc
+          openssl pkeyutl -encrypt -pubin -inkey ../crawl/data_pub.pem -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 -in key.bin -out key.bin.enc
+          rm key.bin
+          mkdir pub && split -b 45m data.tgz.enc pub/data.tgz.enc.part-
+          mv key.bin.enc stats.json crawl.log pub/ && cp ../crawl/request.json pub/
+          cd pub
+          git init -q -b data && git config user.name "small-ws crawler" && git config user.email "actions@users.noreply.github.com"
+          git add . && git commit -qm "Crawl run ${{ steps.req.outputs.run }} (encrypted)"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" data:refs/heads/crawl-data-run${{ steps.req.outputs.run }}
+      - name: Push the exported model
+        if: steps.req.outputs.export_model == 'true'
+        run: |
+          set -e
+          cd out/model
+          split -b 45m model.safetensors model.safetensors.part- && rm model.safetensors
+          git init -q -b model && git config user.name "small-ws crawler" && git config user.email "actions@users.noreply.github.com"
+          git add . && git commit -qm "all-MiniLM-L6-v2 (Apache-2.0), split, with reference embeddings"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" model:refs/heads/model-minilm
