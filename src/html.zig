@@ -164,7 +164,8 @@ fn appendText(gpa: Allocator, out: *std.ArrayList(u8), raw: []const u8, limit: u
     defer tmp.deinit(gpa);
     try decodeEntities(gpa, &tmp, raw);
     for (tmp.items) |c| {
-        if (out.items.len >= limit) return;
+        // Stop at the limit, but only on a character boundary.
+        if (out.items.len >= limit and (c & 0xC0) != 0x80) return;
         if (std.ascii.isWhitespace(c)) {
             if (out.items.len > 0 and out.items[out.items.len - 1] != ' ' and out.items[out.items.len - 1] != '\n')
                 try out.append(gpa, ' ');

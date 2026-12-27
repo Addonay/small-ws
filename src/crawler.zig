@@ -261,6 +261,10 @@ pub const Crawler = struct {
             if (now - last_report >= 10_000) {
                 last_report = now;
                 c.report();
+                // Flush so a crash loses at most ten seconds of pages.
+                c.out_mutex.lock();
+                c.out_writer.interface.flush() catch {};
+                c.out_mutex.unlock();
             }
             const pages = c.stats.pages_ok.load(.monotonic);
             if (pages >= c.cfg.max_pages or @as(u64, @intCast(@divTrunc(now, 1000))) >= c.cfg.time_budget_s) break;
@@ -414,6 +418,18 @@ fn sanitize(a: Allocator, s: []const u8, latin1: bool) ![]u8 {
     return out.items;
 }
 
+/// Longest prefix of `s` that is valid UTF-8.
+pub fn validUtf8Prefix(s: []const u8) []const u8 {
+    if (std.unicode.utf8ValidateSlice(s)) return s;
+    var i: usize = 0;
+    while (i < s.len) {
+        const l = std.unicode.utf8ByteSequenceLength(s[i]) catch break;
+        if (i + l > s.len or !std.unicode.utf8ValidateSlice(s[i .. i + l])) break;
+        i += l;
+    }
+    return s[0..i];
+}
+
 const FetchResult = struct {
     status: u16,
     final_url: []const u8,
@@ -447,16 +463,25 @@ fn fetch(w: *Worker, arena: Allocator, target: []const u8, accept_feed: bool) !F
     const status: u16 = @intFromEnum(response.head.status);
     const ct = try arena.dupe(u8, response.head.content_type orelse "");
     const final_url = try std.fmt.allocPrint(arena, "{f}", .{req.uri});
-    if (status != 200) return .{ .status = status, .final_url = final_url, .content_type = ct, .body = "" };
+    // Whenever we leave a body unread, close the connection instead of letting
+    // Request.deinit drain it: in Zig 0.15.2 that drain path can hit an
+    // assertion when the body reader was never set up.
+    const conn = req.connection.?;
+    if (status != 200) {
+        conn.closing = true;
+        return .{ .status = status, .final_url = final_url, .content_type = ct, .body = "" };
+    }
 
     const is_html = ct.len == 0 or std.ascii.indexOfIgnoreCase(ct, "html") != null;
     const is_xml = std.ascii.indexOfIgnoreCase(ct, "xml") != null or std.ascii.indexOfIgnoreCase(ct, "rss") != null or std.ascii.indexOfIgnoreCase(ct, "atom") != null;
     const is_text = std.ascii.indexOfIgnoreCase(ct, "text/plain") != null;
     if (!(is_html or (accept_feed and (is_xml or is_text)))) {
+        conn.closing = true;
         return .{ .status = 0, .final_url = final_url, .content_type = ct, .body = "" };
     }
     if (response.head.content_encoding != .identity) {
         // Sent compressed although we asked for identity: skip rather than risk it.
+        conn.closing = true;
         return .{ .status = 0, .final_url = final_url, .content_type = ct, .body = "" };
     }
     var transfer_buf: [64]u8 = undefined;
@@ -464,7 +489,11 @@ fn fetch(w: *Worker, arena: Allocator, target: []const u8, accept_feed: bool) !F
     // readSliceShort fills the buffer or stops at end of stream; calling it
     // again after the end would read a finished body, so call it once.
     // Bodies longer than max_body are truncated.
-    const total = try reader.readSliceShort(w.body_buf);
+    const total = reader.readSliceShort(w.body_buf) catch |e| {
+        conn.closing = true;
+        return e;
+    };
+    if (total == w.body_buf.len) conn.closing = true; // truncated: do not drain the rest
     _ = w.crawler.stats.bytes.fetchAdd(total, .monotonic);
     return .{ .status = status, .final_url = final_url, .content_type = ct, .body = w.body_buf[0..total] };
 }
@@ -672,7 +701,7 @@ fn processUrl(w: *Worker, h: *Host, item: QueuedUrl, arena: Allocator) !void {
         std.ascii.indexOfIgnoreCase(res.content_type, "windows-1252") != null or
         std.ascii.indexOfIgnoreCase(res.content_type, "latin1") != null;
     const clean = try sanitize(arena, res.body, latin1);
-    const page = try html.parse(arena, clean, .{});
+    var page = try html.parse(arena, clean, .{});
     const report = try spam.score(arena, &page);
     const fp = simhash.fingerprint(page.text);
 
@@ -690,6 +719,13 @@ fn processUrl(w: *Worker, h: *Host, item: QueuedUrl, arena: Allocator) !void {
             followLink(w, h, abs, item.depth, false);
         }
     }
+
+    // Truncation can cut a multi-byte character; JSON strings must be valid UTF-8.
+    page.title = validUtf8Prefix(page.title);
+    page.description = validUtf8Prefix(page.description);
+    page.lang = validUtf8Prefix(page.lang);
+    page.canonical = validUtf8Prefix(page.canonical);
+    page.text = validUtf8Prefix(page.text);
 
     // Serialize one JSON line.
     var aw: std.Io.Writer.Allocating = .init(arena);
@@ -804,6 +840,11 @@ test "feed link extraction" {
     , &links);
     try testing.expectEqual(@as(usize, 2), links.items.len);
     try testing.expectEqualStrings("https://c.org/notes/1", links.items[0]);
+}
+
+test "valid utf8 prefix" {
+    try testing.expectEqualStrings("caf", validUtf8Prefix("caf\xc3"));
+    try testing.expectEqualStrings("café", validUtf8Prefix("café"));
 }
 
 test "sanitize transcodes latin1 and drops bad utf8" {

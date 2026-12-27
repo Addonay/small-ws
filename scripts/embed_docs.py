@@ -16,7 +16,9 @@ import time
 
 
 def doc_text(p: dict) -> str:
-    parts = [p.get("title", ""), p.get("description", ""), p.get("text", "")[:1500]]
+    parts = [p.get("title", ""), p.get("description", ""), p.get("text", "")]
+    parts = [x if isinstance(x, str) else "" for x in parts]
+    parts[2] = parts[2][:1500]
     return ". ".join(s.strip() for s in parts if s and s.strip())
 
 

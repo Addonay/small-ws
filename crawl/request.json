@@ -1,6 +1,6 @@
 {
-  "run": 3,
-  "note": "main crawl (restarted with seed-safe blocklist)",
+  "run": 4,
+  "note": "main crawl, after fixing a body-drain panic and UTF-8 truncation",
   "sites": 9000,
   "per_host": 20,
   "max_pages": 120000,
